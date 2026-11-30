@@ -1,2 +1,3 @@
-- Removed the Day type tag from trades. Your Gate 1 market state already records what you read at entry, and day type can only really be judged after the close.
-- Day types already logged on old trades are kept in your file; they're just hidden. Nothing else changed.
+- Daily journal: add screenshots (or clips) of your pre-market ideas right under the pre-market plan. Click, drag them in, or paste with Ctrl+V. Each one has its own note, and they open full size like trade screenshots.
+- Daily journal: new Key levels ladder next to your plan: final upside target, upside targets 2 and 1, bullish line in the sand, operational pivot, bearish line in the sand, downside targets 1 and 2, and final downside target. Type a price or a zone.
+- Days with only screenshots or levels now count as written in the journal list and calendar.

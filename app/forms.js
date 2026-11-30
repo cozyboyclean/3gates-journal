@@ -9,14 +9,14 @@ function blankTrade(kind) {
 }
 function shotSrc(s) { return s.file ? 'journal-media://m/' + encodeURIComponent(s.file) : s.id ? '/_blob/' + s.id : s.data; }
 const isVid = s => s.kind === 'video';
-function mediaThumb(sh, i, editable) {
+function mediaThumb(sh, i, editable, ns = '') {
   const src = esc(shotSrc(sh)); const v = isVid(sh);
   const inner = v
     ? `<video src="${src}#t=0.1" preload="metadata" muted playsinline></video><span class="playbadge" aria-hidden="true">▶</span>`
     : `<img src="${src}" alt="Screenshot ${i + 1}">`;
-  const box = `<div class="shot ${v ? 'vid' : ''}"><button class="shot-open" data-zoom="${src}" data-kind="${v ? 'video' : 'image'}" data-cap="${esc(sh.note || '')}" aria-label="Open ${v ? 'clip' : 'screenshot'} ${i + 1}">${inner}</button>${sh.name ? `<span class="shot-name">${esc(sh.name)}</span>` : ''}${editable ? `<button class="btn sm shot-rm" data-delshot="${i}">Remove</button>` : ''}</div>`;
+  const box = `<div class="shot ${v ? 'vid' : ''}"><button class="shot-open" data-zoom="${src}" data-kind="${v ? 'video' : 'image'}" data-cap="${esc(sh.note || '')}" aria-label="Open ${v ? 'clip' : 'screenshot'} ${i + 1}">${inner}</button>${sh.name ? `<span class="shot-name">${esc(sh.name)}</span>` : ''}${editable ? `<button class="btn sm shot-rm" data-${ns}delshot="${i}">Remove</button>` : ''}</div>`;
   const cap = editable
-    ? `<textarea class="inp shot-note" data-shotnote="${i}" rows="2" placeholder="Note on this ${v ? 'clip' : 'screenshot'}…" aria-label="Note for ${v ? 'clip' : 'screenshot'} ${i + 1}">${esc(sh.note || '')}</textarea>`
+    ? `<textarea class="inp shot-note" data-${ns}shotnote="${i}" rows="2" placeholder="Note on this ${v ? 'clip' : 'screenshot'}…" aria-label="Note for ${v ? 'clip' : 'screenshot'} ${i + 1}">${esc(sh.note || '')}</textarea>`
     : (sh.note ? `<div class="shot-cap">${esc(sh.note)}</div>` : '');
   return `<div class="mcard">${box}${cap}</div>`;
 }
@@ -135,43 +135,59 @@ function saveForm() {
 }
 
 const VID_EXT = /\.(mp4|m4v|mov|webm|mkv)$/i;
+/* Store one image or video the way this install keeps media (desktop: media folder; web: assets / inline).
+   Returns the media item, or null if it was refused. Used by trades and by the daily journal. */
+async function storeMedia(file, status, what = 'trade') {
+  const video = file.type.startsWith('video/') || VID_EXT.test(file.name || '');
+  if (!video && !file.type.startsWith('image/')) { toast(`${file.name} isn't an image or video`); return null; }
+  try {
+    if (DESK && DESK.addMedia) {
+      if (status) status.textContent = `Adding ${file.name || 'screenshot'}…`;
+      const p = DESK.pathFor ? DESK.pathFor(file) : '';
+      const r = p ? await DESK.addMedia({ path: p }) : await DESK.addMedia({ bytes: await file.arrayBuffer(), ext: (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg') });
+      if (status) status.textContent = '';
+      return video ? { file: r.file, kind: 'video', name: file.name || '' } : { file: r.file };
+    }
+    if (video) {
+      if (!(Store.mode === 'db' && Store.assets)) { toast('Video clips need the desktop app.'); return null; }
+      if (file.size > 20 * 1024 * 1024) { toast('Clips over 20 MB only fit in the desktop app. Export a shorter or smaller clip.'); return null; }
+      if (status) status.textContent = `Uploading ${file.name}…`;
+      const r = await Store.assets.upload(file);
+      if (status) status.textContent = '';
+      return { id: r.id, kind: 'video', name: file.name || '' };
+    }
+    if (Store.mode === 'db' && Store.assets) { const r = await Store.assets.upload(file); return { id: r.id }; }
+    const data = await shrink(file, Store.mode === 'db' ? 900 : 1400, Store.mode === 'db' ? 0.6 : 0.75);
+    if (Store.mode === 'db' && data.length > 180000) { toast(`That image is too large to store with the ${what}.`); return null; }
+    return { data };
+  } catch (e) { if (status) status.textContent = ''; toast('Could not add file: ' + (e?.message || e?.code || 'error')); return null; }
+}
 async function addShots(files) {
   const status = $('#shot-status');
   for (const file of files) {
-    const video = file.type.startsWith('video/') || VID_EXT.test(file.name || '');
-    if (!video && !file.type.startsWith('image/')) { toast(`${file.name} isn't an image or video`); continue; }
-    try {
-      if (DESK && DESK.addMedia) {
-        if (status) status.textContent = `Adding ${file.name || 'screenshot'}…`;
-        const p = DESK.pathFor ? DESK.pathFor(file) : '';
-        const r = p ? await DESK.addMedia({ path: p }) : await DESK.addMedia({ bytes: await file.arrayBuffer(), ext: (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg') });
-        F.shots.push(video ? { file: r.file, kind: 'video', name: file.name || '' } : { file: r.file });
-        F._added.push(r.file);
-        if (status) status.textContent = '';
-        continue;
-      }
-      if (video) {
-        if (Store.mode === 'db' && Store.assets) {
-          if (file.size > 20 * 1024 * 1024) { toast('Clips over 20 MB only fit in the desktop app. Export a shorter or smaller clip.'); continue; }
-          if (status) status.textContent = `Uploading ${file.name}…`;
-          const r = await Store.assets.upload(file);
-          F.shots.push({ id: r.id, kind: 'video', name: file.name || '' });
-          if (status) status.textContent = '';
-        } else toast('Video clips need the desktop app.');
-        continue;
-      }
-      if (Store.mode === 'db' && Store.assets) {
-        const r = await Store.assets.upload(file);
-        F.shots.push({ id: r.id });
-      } else {
-        const data = await shrink(file, Store.mode === 'db' ? 900 : 1400, Store.mode === 'db' ? 0.6 : 0.75);
-        if (Store.mode === 'db' && data.length > 180000) { toast('That image is too large to store with the trade.'); continue; }
-        F.shots.push({ data });
-      }
-    } catch (e) { if (status) status.textContent = ''; toast('Could not add file: ' + (e?.message || e?.code || 'error')); }
+    const it = await storeMedia(file, status, 'trade'); if (!it || !F) continue;
+    F.shots.push(it); if (it.file) F._added.push(it.file);
   }
   if (F) drawFormKeepScroll();
 }
+/* ---------- daily journal: screenshots and key levels ---------- */
+function curDay() { return S.sub.jd || ymd(new Date()); }
+let jdTimer = null;
+function patchDay(mut, delay = 0) {
+  const date = curDay(); const obj = Object.assign({}, S.journal[date] || {}, { date }); mut(obj);
+  S.journal[date] = obj; const sv = $('#jsaved'); if (sv) sv.textContent = 'Saving…';
+  clearTimeout(jdTimer); jdTimer = setTimeout(() => { saveDay(date, S.journal[date]); const s2 = $('#jsaved'); if (s2) s2.textContent = 'Saved'; }, delay);
+}
+async function addDayShots(files) {
+  const status = $('#dayshot-status'); const date = curDay(); let n = 0;
+  for (const file of files) {
+    const it = await storeMedia(file, status, 'journal entry'); if (!it) continue;
+    const obj = Object.assign({}, S.journal[date] || {}, { date }); obj.shots = [...(obj.shots || []), it];
+    S.journal[date] = obj; saveDay(date, obj); n++;
+  }
+  if (n && S.view === 'diary') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+
 function shrink(file, max, q) {
   return new Promise((res, rej) => {
     const img = new Image(); const url = URL.createObjectURL(file);
@@ -317,7 +333,7 @@ function goto(v) { S.view = v; closeDrawer(); try { history.replaceState(null, '
 function accEl(el) { const a = el.closest('[data-acc]'); return a && S.settings.accounts.find(x => x.id === a.dataset.acc); }
 
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-nav],[data-trade],[data-sub],[data-dir],[data-stat],[data-cmtpick],[data-delexit],[data-delshot],[data-zoom],[data-edit],[data-dup],[data-del],[data-simex],[data-cal],[data-day],[data-jd],[data-delinst],[data-delsetup],[data-delstat],[data-delval],[data-addval],[data-rate],[data-delcmt],[data-addcmt],[data-deltx],[data-scrim],[data-book],[data-miss],[data-delmissr],[data-pbset],[data-pbadd],[data-pbdelloc],[data-pbtrig],[data-pbdel],[data-pbdelyes],[data-pbloctag],[data-delentry]');
+  const el = e.target.closest('[data-act],[data-nav],[data-trade],[data-sub],[data-dir],[data-stat],[data-cmtpick],[data-delexit],[data-delshot],[data-zoom],[data-edit],[data-dup],[data-del],[data-simex],[data-cal],[data-day],[data-jd],[data-delinst],[data-delsetup],[data-delstat],[data-delval],[data-addval],[data-rate],[data-delcmt],[data-addcmt],[data-deltx],[data-scrim],[data-book],[data-miss],[data-delmissr],[data-pbset],[data-pbadd],[data-pbdelloc],[data-pbtrig],[data-pbdel],[data-pbdelyes],[data-pbloctag],[data-delentry],[data-daydelshot]');
   if (!el) return;
   const d = el.dataset;
   if (d.scrim) { if (e.target === el) discardForm(); return; }
@@ -347,6 +363,7 @@ document.addEventListener('click', async e => {
   if (d.cmtpick && F) { const c = d.cmtpick; const a = F.comments[c]; const i = a.findIndex(x => x.t === d.val); if (i >= 0) a.splice(i, 1); else a.push({ t: d.val, r: (S.settings.comments[c].find(x => x.t === d.val) || {}).r || 1 }); el.classList.toggle('on'); return; }
   if (d.delentry != null && F) { F.entries.splice(+d.delentry, 1); syncEntries(); return drawFormKeepScroll(); }
   if (d.delexit != null && F) { F.exits.splice(+d.delexit, 1); return drawFormKeepScroll(); }
+  if (d.daydelshot != null) { let gone = null; patchDay(o => { const L = [...(o.shots || [])]; gone = L.splice(+d.daydelshot, 1)[0]; o.shots = L; }); if (gone && gone.file) deleteMedia([gone.file]); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   if (d.delshot != null && F) { F.shots.splice(+d.delshot, 1); return drawFormKeepScroll(); }
   if (d.edit) { closeDrawer(); return openTradeForm(S.trades.find(t => t.id === d.edit)); }
   if (d.dup) { const src = S.trades.find(t => t.id === d.dup); closeDrawer(); openTradeForm(src); F.id = uid(); F.shots = []; F._orig = []; return drawForm(); }
@@ -442,6 +459,8 @@ function onField(e) {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'tf-q') { TF.q = el.value; clearTimeout(onField.t); onField.t = setTimeout(() => { render(); const q = $('#tf-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
+  if (el.dataset.dayshotnote != null) { const i = +el.dataset.dayshotnote; patchDay(o => { o.shots = (o.shots || []).map((sh, k) => { if (k !== i) return sh; const c = Object.assign({}, sh); if (el.value.trim()) c.note = el.value; else delete c.note; return c; }); }, 700); return; }
+  if (el.dataset.jl) { const k = el.dataset.jl, v = el.value; patchDay(o => { o.levels = Object.assign({}, o.levels); if (v.trim()) o.levels[k] = v; else delete o.levels[k]; }, 700); return; }
   if (el.dataset.shotnote != null && F) { const sh = F.shots[+el.dataset.shotnote]; if (sh) { if (el.value.trim()) sh.note = el.value; else delete sh.note; } return; }
   if (el.dataset.sim) { SIM[el.dataset.sim] = el.value; clearTimeout(onField.s); onField.s = setTimeout(() => { const id = el.id; render(); const n = document.getElementById(id); if (n) { n.focus(); } }, 400); return; }
   if (el.type !== 'file' && el.tagName !== 'SELECT') onField(e);
@@ -459,6 +478,7 @@ document.addEventListener('change', async e => {
   if (el.id === 'sim-dim') { SIM.dim = el.value; return render(); }
   if (el.id === 'jd-pick' && el.value) { S.sub.jd = el.value; return render(); }
   if (el.id === 'shot-in') { await addShots([...el.files]); return; }
+  if (el.id === 'day-shot-in') { await addDayShots([...el.files]); return; }
   if (el.id === 'csv-in') { const f = el.files[0]; if (!f) return; const rows = parseCSV(await f.text()); if (rows.length < 2) return toast('That file has no data rows'); IMP.rows = rows; IMP.map = guessMap(rows[0]); return drawImport(); }
   if (d.imp) { IMP.map[d.imp] = el.value; return impPreview(); }
   if (d.impo) { IMP[d.impo] = el.value; return impPreview(); }
@@ -487,17 +507,19 @@ document.addEventListener('change', async e => {
   if (d.af) { const a = accEl(el); a[d.af] = d.af === 'start' ? num(el.value) : el.value; saveSettings(); return render(); }
 });
 // Drag files into the trade form; never let a dropped file replace the app page.
-document.addEventListener('dragover', e => { e.preventDefault(); const dz = $('#dropzone'); if (dz && F) dz.classList.add('over'); });
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) { const dz = $('#dropzone'); if (dz) dz.classList.remove('over'); } });
+document.addEventListener('dragover', e => { e.preventDefault(); const dz = F ? $('#dropzone') : $('#daydrop'); if (dz) dz.classList.add('over'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) for (const dz of $$('#dropzone,#daydrop')) dz.classList.remove('over'); });
 document.addEventListener('drop', e => {
-  e.preventDefault(); const dz = $('#dropzone'); if (dz) dz.classList.remove('over');
+  e.preventDefault(); for (const dz of $$('#dropzone,#daydrop')) dz.classList.remove('over');
   const files = [...(e.dataTransfer?.files || [])];
   if (F && $('#shots') && files.length) addShots(files);
+  else if (!F && $('#dayshots') && files.length) addDayShots(files);
 });
 document.addEventListener('paste', e => {
-  if (!F || !$('#shots')) return;
   const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-  if (files.length) { e.preventDefault(); addShots(files); }
+  if (!files.length) return;
+  if (F && $('#shots')) { e.preventDefault(); addShots(files); }
+  else if (!F && !$('#modal').innerHTML && $('#dayshots')) { e.preventDefault(); addDayShots(files); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { const lb = $('.lightbox'); if (lb) return lb.remove(); if ($('#modal').innerHTML) return discardForm(); closeDrawer(); }

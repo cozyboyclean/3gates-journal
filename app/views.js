@@ -501,7 +501,7 @@ VIEWS.calendar = {
         const d = new Date(start); d.setDate(start.getDate() + w * 7 + i); const k = ymd(d); const ts = byDay.get(k) || []; const p = sum(ts.map(t => t._.pnl));
         if (d.getMonth() === mo - 1) any = true;
         wk += p; wn += ts.length; const j = S.journal[k];
-        cells += `<div class="day ${d.getMonth() !== mo - 1 ? 'out' : ''} ${k === today ? 'today' : ''} ${ts.length ? (p >= 0 ? 'w' : 'l') : ''}" data-day="${k}"><div class="dn"><span>${d.getDate()}</span>${j && (j.plan || j.review || j.right || j.better) ? '<span title="Journal entry">✎</span>' : ''}</div>${ts.length ? `<div class="p ${cls(p)}">${fmtS$(p)}</div><div class="c">${ts.length} trade${ts.length > 1 ? 's' : ''} · ${fmtR(sum(ts.map(t => t._.r).filter(isNum)))}</div>` : ''}</div>`;
+        cells += `<div class="day ${d.getMonth() !== mo - 1 ? 'out' : ''} ${k === today ? 'today' : ''} ${ts.length ? (p >= 0 ? 'w' : 'l') : ''}" data-day="${k}"><div class="dn"><span>${d.getDate()}</span>${j && dayHas(j) ? '<span title="Journal entry">✎</span>' : ''}</div>${ts.length ? `<div class="p ${cls(p)}">${fmtS$(p)}</div><div class="c">${ts.length} trade${ts.length > 1 ? 's' : ''} · ${fmtR(sum(ts.map(t => t._.r).filter(isNum)))}</div>` : ''}</div>`;
       }
       cells += `<div class="wk"><span class="lbl">Week ${w + 1}</span><span class="p ${cls(wk)}">${wn ? fmtS$(wk) : '—'}</span><span class="faint" style="font-size:11px">${wn} trades</span></div>`;
     }
@@ -515,6 +515,16 @@ VIEWS.calendar = {
 };
 
 /* ---------- Daily journal ---------- */
+const dayHas = j => !!j && !!(j.plan || j.review || j.right || j.better || (j.shots || []).length || (j.levels && Object.values(j.levels).some(Boolean)));
+const DAY_LEVELS = [
+  ['upF', 'Final upside target', 'up'], ['up2', 'Upside target 2', 'up'], ['up1', 'Upside target 1', 'up'],
+  ['bull', 'Bullish line in the sand', 'lis up'], ['pivot', 'Operational pivot', 'pivot'], ['bear', 'Bearish line in the sand', 'lis dn'],
+  ['dn1', 'Downside target 1', 'dn'], ['dn2', 'Downside target 2', 'dn'], ['dnF', 'Final downside target', 'dn'],
+];
+function levelLadder(j) {
+  const L = j.levels || {};
+  return `<div class="ladder" role="group" aria-label="Key levels">${DAY_LEVELS.map(([k, l, c]) => `<label class="lv ${c}" for="lv-${k}"><span>${l}</span><input class="inp num" id="lv-${k}" data-jl="${k}" inputmode="decimal" autocomplete="off" value="${esc(L[k] || '')}" placeholder="—"></label>`).join('')}</div>`;
+}
 VIEWS.diary = {
   html() {
     const today = ymd(new Date());
@@ -527,7 +537,7 @@ VIEWS.diary = {
     const moods = ['Calm', 'Focused', 'Tired', 'Anxious', 'Frustrated', 'Overconfident'];
     return `<div class="jl">
       <div class="panel" style="padding:10px"><div class="row" style="padding:4px 4px 10px"><input class="inp" type="date" id="jd-pick" value="${date}" style="flex:1"></div>
-        <div class="jlist">${keys.slice(0, 120).map(k => { const dts = scoped({ noRange: true }).filter(t => t._.date === k && t._.closed); const p = sum(dts.map(t => t._.pnl)); const has = S.journal[k] && (S.journal[k].plan || S.journal[k].review || S.journal[k].right || S.journal[k].better); return `<button class="jitem ${k === date ? 'on' : ''}" data-jd="${k}"><span>${fmtDay(k)}<br><small>${has ? 'Journal written' : 'No entry'}${dts.length ? ' · ' + dts.length + ' trades' : ''}</small></span><b class="num ${cls(p)}" style="font-size:12.5px">${dts.length ? fmtS$(p) : ''}</b></button>`; }).join('')}</div></div>
+        <div class="jlist">${keys.slice(0, 120).map(k => { const dts = scoped({ noRange: true }).filter(t => t._.date === k && t._.closed); const p = sum(dts.map(t => t._.pnl)); const has = S.journal[k] && dayHas(S.journal[k]); return `<button class="jitem ${k === date ? 'on' : ''}" data-jd="${k}"><span>${fmtDay(k)}<br><small>${has ? 'Journal written' : 'No entry'}${dts.length ? ' · ' + dts.length + ' trades' : ''}</small></span><b class="num ${cls(p)}" style="font-size:12.5px">${dts.length ? fmtS$(p) : ''}</b></button>`; }).join('')}</div></div>
       <div class="stack" style="gap:16px">
         ${typeof psyDiaryBanner === 'function' ? psyDiaryBanner(date) : ''}
         <div class="panel stack">
@@ -537,7 +547,16 @@ VIEWS.diary = {
             <div class="f"><label>Plan followed</label><select class="sel" data-j="followed"><option value="">—</option>${['Fully', 'Partly', 'Not at all'].map(x => `<option ${j.followed === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
             <div class="f"><label>Session grade</label><select class="sel" data-j="grade"><option value="">—</option>${['A', 'B', 'C', 'D', 'F'].map(x => `<option ${j.grade === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
           </div>
-          <div class="f"><label>Pre-market plan</label><textarea class="inp" data-j="plan" placeholder="Bias, key levels, invalidation, max trades, risk">${esc(j.plan || '')}</textarea></div>
+          <div class="pm">
+            <div class="stack" style="gap:10px;min-width:0">
+              <div class="f"><label>Pre-market plan</label><textarea class="inp" data-j="plan" rows="6" placeholder="Bias, invalidation, max trades, risk, A+ only">${esc(j.plan || '')}</textarea></div>
+              <div class="f"><label>Pre-market screenshots</label>
+                <div class="shots" id="dayshots">${(j.shots || []).map((sh, i) => mediaThumb(sh, i, true, 'day')).join('')}
+                  <label class="drop" for="day-shot-in" id="daydrop"><span><b>Add your pre-market charts</b><br>Click, drag files here, or paste a screenshot</span><input type="file" id="day-shot-in" accept="image/*,video/*,.mp4,.mov,.webm,.m4v,.mkv" multiple hidden></label></div>
+                <div class="hint" id="dayshot-status"></div></div>
+            </div>
+            <div class="f"><label>Key levels</label>${levelLadder(j)}</div>
+          </div>
           <div class="f"><label>Post-session review</label><textarea class="inp" data-j="review" placeholder="What happened, what you did well, where you deviated">${esc(j.review || '')}</textarea></div>
           <div class="grid g2">
             <div class="f"><label>What I did well this session</label><textarea class="inp" data-j="right" placeholder="Rules followed, good reads, patience, clean execution">${esc(j.right || '')}</textarea></div>

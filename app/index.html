@@ -191,6 +191,18 @@ tbody tr.click:hover td{background:var(--panel2)}
 .pbitem.deprecated{opacity:.6}
 .pbitem textarea{font-size:12.5px;min-height:0}
 table.pairs input{width:16px;height:16px;accent-color:var(--accent)}
+.gexwrap{display:flex;flex-direction:column;gap:6px}
+.gexhead,.gexrow{display:grid;grid-template-columns:170px 110px 116px 116px 90px minmax(0,1fr) auto;gap:8px;align-items:center}
+.gexhead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:0 2px}
+.gexrow{padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel2)}
+.gexrow .inp,.gexrow .sel{background:var(--panel);padding:6px 8px}
+.gexrow.call{border-color:color-mix(in srgb,var(--pos) 45%,var(--line))}
+.gexrow.put{border-color:color-mix(in srgb,var(--neg) 45%,var(--line))}
+.gxseg{width:100%}.gxseg button{flex:1}
+.gxseg button.on.yes{background:var(--pos-soft);color:var(--pos)}.gxseg button.on.no{background:var(--neg-soft);color:var(--neg)}
+.gxseg button:disabled{opacity:.4;cursor:not-allowed}
+.gxl{display:none}
+@media (max-width:1100px){.gexhead{display:none}.gexrow{grid-template-columns:repeat(2,minmax(0,1fr))}.gexrow .gxl{display:block;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:3px}.gexrow input[data-gx$=":note"]{grid-column:1/-1}}
 .pm{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:16px;align-items:start}
 .ladder{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .lv{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12.5px;font-weight:600;color:var(--muted);cursor:text}
@@ -317,6 +329,7 @@ table.pairs input{width:16px;height:16px;accent-color:var(--accent)}
 <script src="core.js"></script>
 <script src="views.js"></script>
 <script src="playbook.js"></script>
+<script src="gex.js"></script>
 <script src="psych.js"></script>
 <script src="forms.js"></script>
 

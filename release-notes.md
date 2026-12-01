@@ -1,3 +1,4 @@
-- Daily journal: add screenshots (or clips) of your pre-market ideas right under the pre-market plan. Click, drag them in, or paste with Ctrl+V. Each one has its own note, and they open full size like trade screenshots.
-- Daily journal: new Key levels ladder next to your plan: final upside target, upside targets 2 and 1, bullish line in the sand, operational pivot, bearish line in the sand, downside targets 1 and 2, and final downside target. Type a price or a zone.
-- Days with only screenshots or levels now count as written in the journal list and calendar.
+- Daily journal: new GEX levels section under your key levels. Call wall and put wall rows are ready to fill in, and you can add zero gamma or any other GEX level.
+- After the session, mark each level: Traded into? Yes / No. If yes, Reaction? Yes / No, plus the reaction size in points and a note.
+- New Analytics → GEX levels tab: how often your levels get traded into, how often they react once touched, and the average reaction size. Split by call wall, put wall, zero gamma and other, with a history of every level you've logged.
+- Levels from past sessions that you haven't graded yet are listed at the top, so you can go back and grade them.

@@ -515,7 +515,7 @@ VIEWS.calendar = {
 };
 
 /* ---------- Daily journal ---------- */
-const dayHas = j => !!j && !!(j.plan || j.review || j.right || j.better || (j.shots || []).length || (j.levels && Object.values(j.levels).some(Boolean)));
+const dayHas = j => !!j && !!(j.plan || j.review || j.right || j.better || (j.shots || []).length || (j.levels && Object.values(j.levels).some(Boolean)) || (j.gex || []).some(g => String(g.price ?? '').trim()));
 const DAY_LEVELS = [
   ['upF', 'Final upside target', 'up'], ['up2', 'Upside target 2', 'up'], ['up1', 'Upside target 1', 'up'],
   ['bull', 'Bullish line in the sand', 'lis up'], ['pivot', 'Operational pivot', 'pivot'], ['bear', 'Bearish line in the sand', 'lis dn'],
@@ -557,6 +557,7 @@ VIEWS.diary = {
             </div>
             <div class="f"><label>Key levels</label>${levelLadder(j)}</div>
           </div>
+          ${typeof gexSection === 'function' ? gexSection(j) : ''}
           <div class="f"><label>Post-session review</label><textarea class="inp" data-j="review" placeholder="What happened, what you did well, where you deviated">${esc(j.review || '')}</textarea></div>
           <div class="grid g2">
             <div class="f"><label>What I did well this session</label><textarea class="inp" data-j="right" placeholder="Rules followed, good reads, patience, clean execution">${esc(j.right || '')}</textarea></div>

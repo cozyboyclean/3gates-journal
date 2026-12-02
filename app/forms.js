@@ -359,7 +359,13 @@ document.addEventListener('click', async e => {
   if (d.miss && F) { F.missReason = F.missReason === d.miss ? undefined : d.miss; $$('[data-miss]').forEach(b => b.classList.toggle('on', b.dataset.miss === F.missReason)); return; }
   if (d.delmissr != null) { S.settings.missReasons.splice(+d.delmissr, 1); saveSettings(); return render(); }
   if (d.dir && F) { F.dir = d.dir; $$('[data-dir]').forEach(b => b.classList.toggle('on', b.dataset.dir === d.dir)); return updatePreview(); }
-  if (d.stat && F) { const a = F.stats[d.stat] || (F.stats[d.stat] = []); const i = a.indexOf(d.val); i >= 0 ? a.splice(i, 1) : a.push(d.val); el.classList.toggle('on'); return; }
+  if (d.stat && F) {
+    const a = F.stats[d.stat] || (F.stats[d.stat] = []); const i = a.indexOf(d.val);
+    if (S.settings.stats.find(x => x.id === d.stat)?.single) { // one answer only: picking a value replaces the old one
+      const on = i < 0; a.length = 0; if (on) a.push(d.val);
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', on && c === el)); return;
+    }
+    i >= 0 ? a.splice(i, 1) : a.push(d.val); el.classList.toggle('on'); return; }
   if (d.cmtpick && F) { const c = d.cmtpick; const a = F.comments[c]; const i = a.findIndex(x => x.t === d.val); if (i >= 0) a.splice(i, 1); else a.push({ t: d.val, r: (S.settings.comments[c].find(x => x.t === d.val) || {}).r || 1 }); el.classList.toggle('on'); return; }
   if (d.delentry != null && F) { F.entries.splice(+d.delentry, 1); syncEntries(); return drawFormKeepScroll(); }
   if (d.delexit != null && F) { F.exits.splice(+d.delexit, 1); return drawFormKeepScroll(); }

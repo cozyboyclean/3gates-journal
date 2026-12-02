@@ -63,7 +63,8 @@ function defaultSettings() {
       { id: 'emo', name: 'Emotional state', values: ['Calm', 'Confident', 'Hesitant', 'Anxious', 'Frustrated', 'FOMO'] },
       { id: 'val', name: 'Value relationship', values: ['Overlapping', 'Partial overlap', 'Separated above', 'Separated below'] },
       { id: 'agg', name: 'Gate 3 confirmation', values: ['Big trades', 'Delta', 'Tape speed', 'Footprint'] },
-      { id: 'qual', name: 'Setup quality', values: ['A+', 'A', 'B', 'C'] }
+      { id: 'qual', name: 'Setup quality', values: ['A+', 'A', 'B', 'C'] },
+      clone(BE2R_STAT)
     ],
     comments: {
       pre: [{ t: 'Followed premarket plan', r: 1 }, { t: 'Full checklist confirmed', r: 1 }, { t: 'Skipped part of checklist', r: -1 }, { t: 'Traded against bias', r: -1 }],
@@ -73,6 +74,8 @@ function defaultSettings() {
     }
   };
 }
+// Breakeven-at-2R study: did the trade reach 2R, then trade back to entry before 3R? One answer per trade.
+const BE2R_STAT = { id: 'be2r', name: '2R → back to entry before 3R?', values: ['Yes', 'No', 'N/A'], single: true };
 const DEFAULT_MISS_REASONS = ['Hesitated', 'Away from screen', "Didn't see it in time", 'Doubted the setup', 'Hit daily trade limit', 'Outside trading hours'];
 function mergeDefaults(s) {
   const d = defaultSettings();
@@ -84,6 +87,7 @@ function mergeDefaults(s) {
   // Day type tag retired (Gate 1 market state covers the entry read). Values already on trades stay in the data, just hidden.
   o.migr = Object.assign({}, o.migr);
   if (!o.migr.noDayType) { o.stats = o.stats.filter(st => st.id !== 'day'); o.migr.noDayType = 1; }
+  if (!o.migr.be2r) { if (!o.stats.some(st => st.id === 'be2r')) o.stats = [...o.stats, clone(BE2R_STAT)]; o.migr.be2r = 1; }
   o.comments = Object.assign({}, d.comments, o.comments || {});
   for (const c of CATS) if (!Array.isArray(o.comments[c])) o.comments[c] = [];
   if (!o.accounts.length) o.accounts = d.accounts;

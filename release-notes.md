@@ -1,4 +1,3 @@
-- Daily journal: new GEX levels section under your key levels. Call wall and put wall rows are ready to fill in, and you can add zero gamma or any other GEX level.
-- After the session, mark each level: Traded into? Yes / No. If yes, Reaction? Yes / No, plus the reaction size in points and a note.
-- New Analytics → GEX levels tab: how often your levels get traded into, how often they react once touched, and the average reaction size. Split by call wall, put wall, zero gamma and other, with a history of every level you've logged.
-- Levels from past sessions that you haven't graded yet are listed at the top, so you can go back and grade them.
+- New trade field under Custom statistics: **2R → back to entry before 3R?** Pick one answer per trade: Yes (reached 2R, then traded back to your entry before 3R), No (reached 2R and didn't come back to entry before 3R), or N/A (never reached 2R).
+- Fill it in from replay during your post-market review, alongside MFE. After 30 trades, filter by it in Edge Finder to see what breakeven at 2R would have saved versus what it would have cost.
+- It's included in your CSV export. Your existing trades and tags are unchanged.

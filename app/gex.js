@@ -57,6 +57,21 @@ document.addEventListener('input', e => {
   if (el.tagName === 'SELECT') { const row = el.closest('.gexrow'); if (row) row.className = 'gexrow ' + v; }
 });
 
+/* ---------- read-only levels for the Live session page ---------- */
+function liveLevelsPanel(date) {
+  const j = S.journal[date] || {}; const L = j.levels || {};
+  const keys = DAY_LEVELS.filter(([k]) => String(L[k] ?? '').trim());
+  const gx = gexList(j).filter(gexFilled);
+  const gcls = { call: 'up', put: 'dn', zero: 'pivot', other: '' };
+  const body = !keys.length && !gx.length
+    ? `<p class="muted" style="margin:0">No levels for today yet. Add your key levels and GEX levels in the Daily journal before the open.</p>`
+    : `<div class="grid g2">
+        <div class="f"><label>Key levels</label>${keys.length ? `<div class="ladder ro">${keys.map(([k, l, c]) => `<div class="lv ${c}"><span>${l}</span><b>${esc(L[k])}</b></div>`).join('')}</div>` : '<p class="muted" style="margin:0">None logged.</p>'}</div>
+        <div class="f"><label>GEX levels</label>${gx.length ? `<div class="ladder ro">${gx.map(g => `<div class="lv ${gcls[g.type] || ''}"><span>${GEX_TYPES[g.type] || 'Level'}${g.note ? `<small>${esc(g.note)}</small>` : ''}</span><b>${esc(g.price)}</b></div>`).join('')}</div>` : '<p class="muted" style="margin:0">None logged.</p>'}</div>
+      </div>`;
+  return `<div class="panel stack"><h2>Today's levels <button class="btn sm ghost" data-day="${date}">Edit in Daily journal</button></h2>${body}</div>`;
+}
+
 /* ---------- accuracy view ---------- */
 function gexRows() {
   const [a, b] = rangeBounds();

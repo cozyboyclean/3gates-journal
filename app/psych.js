@@ -435,7 +435,7 @@ VIEWS.today = {
 VIEWS.live = {
   html() {
     const date = psyToday(); S.sub.jd = date; const e = psyEval(date);
-    return `<div class="grid g32"><div class="stack" style="gap:16px">${psyLivePanel(date, e, true)}</div><div class="stack" style="gap:16px">${psyCircuitCard(e)}<div class="panel"><h2>Today's plan</h2>${psyP(date).pre?.resp ? `<p><b>If-then:</b> ${esc(psyP(date).pre.resp)}</p>` : ''}<div class="note">${esc(psyJ(date).plan || 'No premarket plan written. Write it in Today.')}</div></div></div></div>`;
+    return `<div class="grid g32"><div class="stack" style="gap:16px">${psyLivePanel(date, e, true)}${typeof liveLevelsPanel === 'function' ? liveLevelsPanel(date) : ''}</div><div class="stack" style="gap:16px">${psyCircuitCard(e)}<div class="panel"><h2>Today's plan</h2>${psyP(date).pre?.resp ? `<p><b>If-then:</b> ${esc(psyP(date).pre.resp)}</p>` : ''}<div class="note">${esc(psyJ(date).plan || 'No premarket plan written. Write it in Today.')}</div></div></div></div>`;
   }
 };
 function psyLivePanel(date, e, full) {

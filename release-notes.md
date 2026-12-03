@@ -1,3 +1,2 @@
-- New trade field under Custom statistics: **2R → back to entry before 3R?** Pick one answer per trade: Yes (reached 2R, then traded back to your entry before 3R), No (reached 2R and didn't come back to entry before 3R), or N/A (never reached 2R).
-- Fill it in from replay during your post-market review, alongside MFE. After 30 trades, filter by it in Edge Finder to see what breakeven at 2R would have saved versus what it would have cost.
-- It's included in your CSV export. Your existing trades and tags are unchanged.
+- Live session: a new "Today's levels" panel under the live session box. It shows today's key levels (upside targets, lines in the sand, operational pivot, downside targets) and your GEX levels (call wall, put wall, zero gamma, others) with their notes. Your levels are visible while you trade, without switching to the Daily journal.
+- "Edit in Daily journal" jumps straight to today's entry to change them.

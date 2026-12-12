@@ -33,6 +33,8 @@ function openTradeForm(t, kind) {
   F.entries = F.entries?.length ? F.entries : [{ price: F.entry ?? null, size: F.size ?? 1, time: F.entryTime }];
   drawForm();
 }
+function fsecOpen(k) { try { return localStorage.getItem('gj-fsec-' + k) === '1'; } catch (e) { return false; } }
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details[data-fsec]')) { try { localStorage.setItem('gj-fsec-' + d.dataset.fsec, d.open ? '1' : '0'); } catch (err) { } } }, true);
 function drawForm() {
   const s = S.settings; const isNew = !S.trades.some(x => x.id === F.id);
   const inp = (k, l, type = 'number', extra = '') => `<div class="f ${extra}"><label for="ff-${k}">${l}</label><input class="inp ${type === 'number' ? 'num' : ''}" id="ff-${k}" type="${type}" ${type === 'number' ? 'step="any"' : ''} data-f="${k}" value="${esc(F[k] ?? '')}"></div>`;
@@ -67,10 +69,10 @@ function drawForm() {
         <div class="f"><label>Exit time</label><input class="inp" type="datetime-local" data-ex="${i}:time" value="${esc(e.time ?? '')}"></div>
         <button class="btn sm ghost" data-delexit="${i}" ${F.exits.length < 2 ? 'disabled' : ''}>Remove</button></div>`).join('')}
         <div><button class="btn sm" data-act="add-exit">${icon('plus')}Add partial exit</button> <span class="hint">Leave exit price empty to log an open trade.</span></div></div>
-      <div class="sec-t">Custom statistics</div>
-      <div class="grid g3">${s.stats.map(st => `<div class="stack" style="gap:6px"><span class="lbl">${esc(st.name)}</span><div class="chips">${[...new Set([...st.values, ...(F.stats[st.id] || [])])].map(v => `<button class="chip ${(F.stats[st.id] || []).includes(v) ? 'on' : ''}" data-stat="${esc(st.id)}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`).join('')}</div>
-      <div class="sec-t">Comments</div>
-      <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:6px"><span class="lbl">${CAT[c]}</span><div class="chips">${s.comments[c].map(x => `<button class="chip ${x.r > 0 ? 'cp' : 'cn'} ${(F.comments[c] || []).some(y => y.t === x.t) ? 'on' : ''}" data-cmtpick="${c}" data-val="${esc(x.t)}">${x.r > 0 ? '+ ' : '− '}${esc(x.t)}</button>`).join('')}</div></div>`).join('')}</div>
+      <details class="fsec" data-fsec="tags" ${fsecOpen('tags') ? 'open' : ''}><summary>More tags <span class="faint">(optional)</span></summary>
+      <div class="grid g3" style="margin-top:12px">${s.stats.map(st => `<div class="stack" style="gap:6px"><span class="lbl">${esc(st.name)}</span><div class="chips">${[...new Set([...st.values, ...(F.stats[st.id] || [])])].map(v => `<button class="chip ${(F.stats[st.id] || []).includes(v) ? 'on' : ''}" data-stat="${esc(st.id)}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`).join('')}</div></details>
+      ${S.settings.showComments ? `<div class="sec-t">Comments</div>
+      <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:6px"><span class="lbl">${CAT[c]}</span><div class="chips">${s.comments[c].map(x => `<button class="chip ${x.r > 0 ? 'cp' : 'cn'} ${(F.comments[c] || []).some(y => y.t === x.t) ? 'on' : ''}" data-cmtpick="${c}" data-val="${esc(x.t)}">${x.r > 0 ? '+ ' : '− '}${esc(x.t)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
       <div class="sec-t">Notes, screenshots & clips</div>
       <textarea class="inp" data-f="notes" placeholder="What did you see? Why did you take it? What would you do differently?">${esc(F.notes || '')}</textarea>
       <div class="shots" id="shots">${F.shots.map((sh, i) => mediaThumb(sh, i, true)).join('')}
@@ -395,6 +397,7 @@ document.addEventListener('click', async e => {
     case 'copybox': { const ta = $('#copybox'); try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (_) { ta.select(); toast('Selected — press Ctrl/Cmd+C'); } return; }
     case 'new-trade': return openTradeForm(null);
     case 'pb-add-loc': { const v = $('#pbnew-loc').value.trim(); if (v && !pbLib().loc.includes(v)) { pbLib().loc.push(v); saveSettings(); render(); } return; }
+    case 'unlock-strategy': S.sub.unlockStrategy = true; return render();
     case 'pb-del-no': S.sub.pbdel = null; return render();
     case 'pb-review-queue': TF.pb = 'unreviewed'; return goto('trades');
     case 'new-missed': return openTradeForm(null, 'missed');
@@ -508,6 +511,7 @@ document.addEventListener('change', async e => {
   if (d.setup != null) { const old = s.setups[+d.setup]; const v = el.value.trim(); if (!v) return; s.setups[+d.setup] = v; saveSettings(); S.trades.filter(t => t.setup === old).forEach(t => { t.setup = v; saveTrade(t); }); return; }
   if (d.statname != null) { s.stats[+d.statname].name = el.value.trim() || s.stats[+d.statname].name; return saveSettings(); }
   if (d.cmt) { const [c, n] = d.cmt.split(':'); const old = s.comments[c][+n].t; const v = el.value.trim(); if (!v) return; s.comments[c][+n].t = v; saveSettings(); S.trades.forEach(t => { const x = (t.comments?.[c] || []).find(y => y.t === old); if (x) { x.t = v; saveTrade(t); } }); return; }
+  if (el.id === 'cfg-comments') { S.settings.showComments = el.checked; saveSettings(); return render(); }
   if (el.id === 'cfg-cur') { s.currency = el.value || '$'; return saveSettings(); }
   if (el.id === 'cfg-be') { s.beR = Math.max(0, num(el.value) ?? 0.1); saveSettings(); S.trades.forEach(calc); return; }
   if (d.af) { const a = accEl(el); a[d.af] = d.af === 'start' ? num(el.value) : el.value; saveSettings(); return render(); }

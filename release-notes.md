@@ -1,4 +1,6 @@
-- New Weekly recap (under Journal): a share-ready card of any week. It shows net P&L after fees, trades and win rate, totals per instrument (points or R), a P&L curve by trade split by day, and each day's result.
-- Save image saves a PNG to your Pictures folder. Copy image puts it on the clipboard so you can paste it straight into a post.
-- Options: show dollars or R only (hides every dollar figure), post size (4:5) or story size (9:16), and your handle on the card.
-- Only executed trades count. Backtest and missed trades are left out, and the account selector at the top applies.
+- Faster journaling. The trade form no longer has the +/− comments section, and the old custom tags (Mistakes, Emotional state and the rest) fold into a collapsed "More tags" section. It remembers if you open it.
+- The Tiltmeter is retired. Playbook compliance and the psychology module now cover discipline. You can bring both back in Settings → Trade form.
+- Daily journal: the Mood / Plan followed / Session grade dropdowns are gone, since the psychology module's check-in and debrief cover them. Anything you already entered is kept.
+- The Dashboard now leads with process: execution rate (playbook trades over your last 30), rule breaks, your most common break and trades still to classify. A Process panel replaces the Tiltmeter. Your P&L numbers are still there, underneath.
+- New Strategy review section: Edge Finder, the Simulator and the deep Statistics tabs (Time, Trade management, Risk) open once your execution is at 90% or better over 30 classified trades. Until then they show your progress, with an "Open anyway" option for the session.
+- Nothing was deleted. All past comments, tags and journal answers are still stored.

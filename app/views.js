@@ -19,7 +19,8 @@ const IC = {
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const NAV = [
   ['Journal', [['dashboard', 'Dashboard', 'dash'], ['trades', 'Trades', 'trades'], ['review', 'Backtest & missed', 'replay'], ['diary', 'Daily journal', 'journal'], ['calendar', 'Calendar', 'cal']]],
-  ['Analytics', [['analytics', 'Statistics', 'stats'], ['playbook', 'Playbook', 'book'], ['gap', 'Executed vs backtest', 'gap'], ['edge', 'Edge Finder', 'edge'], ['tilt', 'Tiltmeter', 'tilt'], ['simulator', 'Simulator', 'sim']]],
+  ['Analytics', [['analytics', 'Statistics', 'stats'], ['playbook', 'Playbook', 'book'], ['gap', 'Executed vs backtest', 'gap']]],
+  ['Strategy review', [['edge', 'Edge Finder', 'edge'], ['simulator', 'Simulator', 'sim']]],
   ['Manage', [['accounts', 'Accounts', 'acct'], ['config', 'Settings', 'gear']]],
 ];
 const TITLES = { playbook: 'Playbook compliance', review: 'Backtest & missed trades', gap: 'Executed vs backtest & missed', dashboard: 'Dashboard', trades: 'Trades', diary: 'Daily journal', calendar: 'Calendar', analytics: 'Statistics', edge: 'Edge Finder', tilt: 'Tiltmeter', simulator: 'Simulator', accounts: 'Accounts', config: 'Settings' };
@@ -29,7 +30,7 @@ function renderSide() {
   $('#side').innerHTML = `
     <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V9M12 20V4M19 20v-7"/></svg></span>
     <div><b>3 Gates</b><span>Trade journal</span></div></div>
-    ${NAV.map(([sec, items]) => `<div class="navsec">${sec}</div>` + items.map(([id, label, ic]) => `<button class="nav ${S.view === id ? 'on' : ''}" data-nav="${id}">${icon(ic)}${label}</button>`).join('')).join('')}
+    ${NAV.map(([sec, items]) => (sec === 'Analytics' && S.settings.showComments ? [sec, [...items, ['tilt', 'Tiltmeter', 'tilt']]] : [sec, items])).map(([sec, items]) => `<div class="navsec">${sec}</div>` + items.map(([id, label, ic]) => `<button class="nav ${S.view === id ? 'on' : ''}" data-nav="${id}">${icon(ic)}${label}</button>`).join('')).join('')}
     <div class="side-foot">${sync}</div>`;
 }
 function renderFilters() {
@@ -70,6 +71,32 @@ function setupBreak(list, dimId, limit = 6) {
   return rows;
 }
 
+/* ---------- process summary + strategy gate ---------- */
+// Execution = playbook trades / (playbook + off-playbook) over the last 30 classified executed trades.
+function processSummary(n = 30) {
+  const L = allTrades('live').filter(t => t._.closed).sort((a, b) => b._.ts - a._.ts).slice(0, n);
+  const c = { compliant: 0, offplaybook: 0, research: 0, undetermined: 0, unreviewed: 0 }; const br = new Map();
+  for (const t of L) { const k = pbClassify(t); c[k.status]++; for (const r of k.reasons) br.set(r, (br.get(r) || 0) + 1); }
+  const decided = c.compliant + c.offplaybook; const breaks = [...br.entries()].sort((a, b) => b[1] - a[1]);
+  return { n: L.length, c, decided, rate: decided ? c.compliant / decided : null, off: c.offplaybook, unrev: c.unreviewed, breaks, top: breaks[0] || null };
+}
+function processBars(pr) {
+  const rows = [['compliant', 'Playbook'], ['offplaybook', 'Off-playbook'], ['research', 'Research'], ['undetermined', 'Undetermined'], ['unreviewed', 'Not classified']];
+  const col = { compliant: 'var(--pos)', offplaybook: 'var(--neg)', research: 'var(--accent)', undetermined: 'var(--warn)', unreviewed: 'var(--line2)' };
+  return `<div class="stack" style="gap:8px">${rows.map(([k, l]) => `<div class="row" style="gap:10px;flex-wrap:nowrap"><span style="width:110px;flex:none" class="muted">${l}</span><div class="bar" style="flex:1"><i style="left:0;width:${pr.n ? pr.c[k] / pr.n * 100 : 0}%;background:${col[k]}"></i></div><b class="num" style="width:28px;text-align:right">${pr.c[k]}</b></div>`).join('')}</div>`;
+}
+const GATE_N = 30, GATE_RATE = 0.9;
+function strategyGate() { const pr = processSummary(GATE_N); return { pr, open: !!S.sub.unlockStrategy || (pr.decided >= GATE_N && pr.rate >= GATE_RATE) }; }
+function strategyLock() {
+  const { pr } = strategyGate();
+  return `<div class="panel empty" style="max-width:640px;margin:0 auto;text-align:left">
+    <h2 style="justify-content:flex-start">Strategy review opens at 90% execution</h2>
+    <p>Your rule: assume the edge exists, and judge the strategy only once execution is above 90% over a meaningful sample. These tools slice results by setup, time and management, which pulls attention to outcomes before the process is proven.</p>
+    <div class="kv" style="margin:14px 0"><div><label>Decided trades</label><b>${pr.decided} / ${GATE_N}</b></div><div><label>Execution</label><b class="${pr.rate >= GATE_RATE ? 'pos' : 'neg'}">${pr.rate == null ? '—' : pct(pr.rate, 0)}</b></div><div><label>Needed</label><b>90%</b></div></div>
+    <p class="hint">Decided trades are classified as Playbook or Off-playbook. Research, Undetermined and Not classified trades don't count yet.</p>
+    <div class="row"><button class="btn" data-nav="playbook">See playbook compliance</button><button class="btn ghost" data-act="unlock-strategy">Open anyway for this session</button></div></div>`;
+}
+
 /* ---------- Dashboard ---------- */
 const VIEWS = {};
 VIEWS.dashboard = {
@@ -79,7 +106,14 @@ VIEWS.dashboard = {
     const recent = [...L].reverse().slice(0, 8);
     const setups = setupBreak(L, 'pb_htf');
     const longM = metrics(L.filter(t => t.dir !== 'short')), shortM = metrics(L.filter(t => t.dir === 'short'));
+    const pr = processSummary();
     return `
+    <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      ${kpi('Execution', pr.rate == null ? '—' : pct(pr.rate, 0), pr.decided ? `playbook trades, last ${pr.decided} decided` : 'classify trades to measure it', pr.rate == null ? '' : pr.rate >= .9 ? 'pos' : pr.rate < .7 ? 'neg' : '')}
+      ${kpi('Rule breaks', pr.off, `in your last ${pr.n} trades`, pr.off ? 'neg' : 'pos')}
+      ${kpi('Most common break', pr.top ? esc(pr.top[0]) : 'None', pr.top ? `${pr.top[1]} time${pr.top[1] > 1 ? 's' : ''}` : '')}
+      ${kpi('Not classified', pr.unrev, pr.unrev ? 'trades to review' : 'all caught up')}
+    </div>
     <div class="kpis">
       ${kpi('Net P&L', fmtS$(m.net), `${m.n} trades · ${fmt$(m.fees)} fees`, cls(m.net))}
       ${kpi('Win rate', pct(m.wr), `${m.wins}W · ${m.losses}L · ${m.be}BE`)}
@@ -90,9 +124,9 @@ VIEWS.dashboard = {
     </div>
     <div class="grid g32">
       <div class="panel"><h2>Equity curve <small>cumulative net P&L</small></h2><div class="chart tall"><canvas id="c-eq"></canvas></div></div>
-      <div class="panel"><h2>Tiltmeter <small>last 30 trades</small></h2>
-        <div class="row between" style="margin-bottom:8px"><span class="muted">Discipline score</span><b class="num ${m.disc >= .7 ? 'pos' : m.disc < .5 ? 'neg' : ''}" style="font-size:20px">${pct(m.disc, 0)}</b></div>
-        <div class="chart" style="height:260px"><canvas id="c-tilt"></canvas></div></div>
+      <div class="panel"><h2>Process <small>last ${pr.n} trades</small><button class="btn sm ghost" data-nav="playbook">Details</button></h2>
+        ${processBars(pr)}
+        ${pr.breaks.length ? `<div class="lbl" style="margin:14px 0 6px">Rule breaks</div><table><tbody>${pr.breaks.slice(0, 5).map(([r, n]) => `<tr><td style="white-space:normal">${esc(r)}</td><td class="r num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin-top:12px">No rule breaks in these trades.</p>'}</div>
     </div>
     <div class="grid g3">
       <div class="panel"><h2>Daily P&L <small>last 30 sessions</small></h2><div class="chart short"><canvas id="c-daily"></canvas></div></div>
@@ -118,10 +152,6 @@ VIEWS.dashboard = {
       options: { scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 }, title: { display: true, text: 'Trade #' } }, y: { ticks: { callback: v => fmt$(v) } } }, plugins: { tooltip: { callbacks: { title: i => `#${i[0].label} · ${fmtDate(L[i[0].dataIndex].entryTime)}`, label: i => fmt$(i.raw) } } } }
     });
     const last = L.slice(-30);
-    mkChart('c-tilt', {
-      type: 'bar', data: { labels: last.map((t, i) => i + 1), datasets: [{ data: last.map(t => t._.cp), backgroundColor: T('pos'), stack: 's' }, { data: last.map(t => -t._.cn), backgroundColor: T('neg'), stack: 's' }] },
-      options: { scales: { x: { display: false, stacked: true }, y: { stacked: true, ticks: { stepSize: 1, callback: v => Math.abs(v) } } }, plugins: { tooltip: { callbacks: { title: i => fmtDate(last[i[0].dataIndex].entryTime, true), label: i => (i.datasetIndex ? 'Negative: ' : 'Positive: ') + Math.abs(i.raw) } } } }
-    });
     const dm = new Map(); for (const t of L) dm.set(t._.date, (dm.get(t._.date) || 0) + t._.pnl);
     const days = [...dm.entries()].slice(-30);
     mkChart('c-daily', {
@@ -137,13 +167,13 @@ function miniTable(rows) {
 const bookPill = t => { const b = bookOf(t); return `<span class="pill book-${b}">${BOOKS[b]}</span>`; };
 function tradeTable(list, compact, showBook) {
   if (!list.length) return '<div class="empty">No trades match.</div>';
-  return `<div class="tbl-wrap"><table><thead><tr><th>Date</th>${showBook ? '<th>Type</th>' : ''}<th>Instr.</th><th>Side</th>${compact ? '' : '<th>Setup / trigger</th><th>Playbook</th>'}<th class="r">Size</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">P&L</th><th class="r">R</th>${compact ? '' : `<th class="r">Hold</th><th>${showBook ? 'Mistakes / why missed' : 'Mistakes'}</th>`}${showBook ? '' : '<th>Tilt</th>'}<th>Result</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table><thead><tr><th>Date</th>${showBook ? '<th>Type</th>' : ''}<th>Instr.</th><th>Side</th>${compact ? '' : '<th>Setup / trigger</th><th>Playbook</th>'}<th class="r">Size</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">P&L</th><th class="r">R</th>${compact ? '' : `<th class="r">Hold</th><th>${showBook ? 'Mistakes / why missed' : 'Mistakes'}</th>`}${showBook || !S.settings.showComments ? '' : '<th>Tilt</th>'}<th>Result</th></tr></thead><tbody>
   ${list.map(t => `<tr class="click" data-trade="${esc(t.id)}"><td>${fmtDate(t.entryTime, true)}</td>${showBook ? `<td>${bookPill(t)}</td>` : ''}<td><b>${esc(t.instrument)}</b></td><td><span class="pill ${t.dir === 'short' ? 'short' : 'long'}">${t.dir === 'short' ? 'Short' : 'Long'}</span></td>
     ${compact ? '' : `<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${pbLabel(t) ? `<b class="mono">${esc(pbLabel(t))}</b>` : t.setup ? `<span class="faint" title="Legacy model">${esc(t.setup)}</span>` : '<span class="faint">—</span>'}</td><td>${pbPill(t)}</td>`}
     <td class="r num">${t._.size || '—'}</td><td class="r num">${isNum(t.entry) ? +(+t.entry).toFixed(4) : '—'}</td><td class="r num">${isNum(t._.avgExit) ? +t._.avgExit.toFixed(4) : '—'}</td>
     <td class="r num ${cls(t._.pnl)}">${t._.closed ? fmtS$(t._.pnl, 2) : 'open'}</td><td class="r num ${cls(t._.r)}">${fmtR(t._.r)}</td>
     ${compact ? '' : `<td class="r num">${fmtDur(t._.dur)}</td><td class="muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${esc(bookOf(t) === 'missed' ? (t.missReason || '') : (t.stats?.mist || []).filter(x => x !== 'None').join(', ') || '')}</td>`}
-    ${showBook ? '' : `<td>${tiltBar(t)}</td>`}<td><span class="pill ${t._.res}">${t._.res === 'OPEN' ? 'Open' : t._.res}</span></td></tr>`).join('')}
+    ${showBook || !S.settings.showComments ? '' : `<td>${tiltBar(t)}</td>`}<td><span class="pill ${t._.res}">${t._.res === 'OPEN' ? 'Open' : t._.res}</span></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -188,9 +218,10 @@ VIEWS.analytics = {
     const L = closedScoped();
     const head = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-sub="an:${k}">${l}</button>`).join('')}</div>`;
     if (!L.length) return head + noData();
+    if (tab !== 'overview' && !strategyGate().open) return head + strategyLock();
     return head + ANA[tab].html(L);
   },
-  after() { const L = closedScoped(); if (L.length) { const a = ANA[S.sub.an || 'overview']; a.after && a.after(L); } }
+  after() { const L = closedScoped(); const tab = S.sub.an || 'overview'; if (tab !== 'overview' && !strategyGate().open) return; if (L.length) { const a = ANA[tab]; a.after && a.after(L); } }
 };
 const ANA = {};
 ANA.overview = {
@@ -339,6 +370,7 @@ function rorRun() {
 /* ---------- Edge Finder ---------- */
 VIEWS.edge = {
   html() {
+    if (!strategyGate().open) return strategyLock();
     const L = closedScoped(); if (!L.length) return noData();
     const D = dims(); const minN = S.sub.minN ?? 3;
     const all = [];
@@ -447,6 +479,7 @@ function simStats(rows) {
 }
 VIEWS.simulator = {
   html() {
+    if (!strategyGate().open) return strategyLock();
     const L = closedScoped(); if (!L.length) return noData();
     const D = dims(); const dim = D.find(d => d.id === SIM.dim) || D[0];
     const keys = dimOrder(dim, [...groupBy(L, dim.fn).keys()]);
@@ -475,6 +508,7 @@ VIEWS.simulator = {
       </div></div>`;
   },
   after() {
+    if (!strategyGate().open) return;
     const L = closedScoped(); if (!L.length) return; const T = tok();
     const sim = simulate(L, SIM); const idx = new Map(sim.map(x => [x.t, x]));
     let a = 0, s = 0; const A = [], B = [];
@@ -542,11 +576,6 @@ VIEWS.diary = {
         ${typeof psyDiaryBanner === 'function' ? psyDiaryBanner(date) : ''}
         <div class="panel stack">
           <div class="row between"><h2 style="margin:0">${fmtDay(date)}, ${date.slice(0, 4)}</h2><span class="hint" id="jsaved">${S.journal[date] ? 'Saved' : 'Not written yet'}</span></div>
-          <div class="fgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-            <div class="f"><label>Mood before the open</label><select class="sel" data-j="mood"><option value="">—</option>${moods.map(x => `<option ${j.mood === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-            <div class="f"><label>Plan followed</label><select class="sel" data-j="followed"><option value="">—</option>${['Fully', 'Partly', 'Not at all'].map(x => `<option ${j.followed === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-            <div class="f"><label>Session grade</label><select class="sel" data-j="grade"><option value="">—</option>${['A', 'B', 'C', 'D', 'F'].map(x => `<option ${j.grade === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-          </div>
           <div class="pm">
             <div class="stack" style="gap:10px;min-width:0">
               <div class="f"><label>Pre-market plan</label><textarea class="inp" data-j="plan" rows="6" placeholder="Bias, invalidation, max trades, risk, A+ only">${esc(j.plan || '')}</textarea></div>
@@ -621,9 +650,11 @@ VIEWS.config = {
         <div class="chips" style="margin-bottom:10px">${st.values.map((v, k) => `<span class="chip on">${esc(v)}<button class="x" style="border:0;background:none;color:inherit;cursor:pointer" data-delval="${n}:${k}" aria-label="Remove ${esc(v)}">×</button></span>`).join('')}</div>
         <div class="row"><input class="inp" data-newval="${n}" placeholder="Add value" style="flex:1"><button class="btn sm" data-addval="${n}">Add</button></div></div>`).join('')}
         <div class="panel" style="background:var(--panel2);display:flex;flex-direction:column;gap:8px;justify-content:center"><span class="lbl">New statistic</span><input class="inp" id="new-stat" placeholder="e.g. Market regime"><button class="btn sm" data-act="add-stat">Create</button></div></div></div>
-    <div class="panel stack"><h2>Comments <small>rated + or −; they feed the Tiltmeter and discipline score</small></h2>
+    <div class="panel stack"><h2>Trade form</h2>
+      <label class="row" style="gap:10px"><input type="checkbox" id="cfg-comments" ${S.settings.showComments ? 'checked' : ''}> <span>Show the Edgewonk-style +/− comments and the Tiltmeter <span class="hint">(off by default; playbook compliance and the psychology module replace them)</span></span></label></div>
+    ${S.settings.showComments ? `<div class="panel stack"><h2>Comments <small>rated + or −; they feed the Tiltmeter and discipline score</small></h2>
       <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:8px"><span class="lbl">${CAT[c]}</span>${s.comments[c].map((x, n) => `<div class="ed-row"><button class="ratebtn ${x.r > 0 ? 'p' : 'n'}" data-rate="${c}:${n}" aria-label="Toggle rating">${x.r > 0 ? '+' : '−'}</button><input class="inp" data-cmt="${c}:${n}" value="${esc(x.t)}"><button class="btn sm ghost" data-delcmt="${c}:${n}" aria-label="Remove">×</button></div>`).join('')}
-        <div class="ed-row"><input class="inp" data-newcmt="${c}" placeholder="New comment"><button class="btn sm" data-addcmt="${c}">Add</button></div></div>`).join('')}</div></div>
+        <div class="ed-row"><input class="inp" data-newcmt="${c}" placeholder="New comment"><button class="btn sm" data-addcmt="${c}">Add</button></div></div>`).join('')}</div></div>` : ''}
     <div class="panel stack"><h2>Data</h2>
       <div class="row"><button class="btn" data-act="export-json">Export full backup (JSON)</button><button class="btn" data-act="export-csv">Export trades (CSV)</button><label class="btn">Restore backup<input type="file" accept=".json,application/json" id="restore-json" hidden></label><button class="btn" data-act="import-csv">Import trades (CSV)</button></div>
       <p class="hint">${Store.mode === 'db' ? 'Your journal is stored privately in your Claude account and syncs across your devices. Nobody you share this page with can see it.' : (DESK ? 'Your journal is saved on this PC. A dated backup copy is kept automatically each day (last 30 days).' : 'Your journal is stored in this browser only. Export a backup regularly.')}</p>

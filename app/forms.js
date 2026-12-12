@@ -258,10 +258,11 @@ function openImport(book) {
   drawImport();
 }
 function drawImport() {
+  if (IMP && IMP.mw && typeof mwDrawImport === 'function') return mwDrawImport();
   const hdr = IMP.rows ? IMP.rows[0] : null;
   openModal(`<div class="modal narrow"><div class="mhead"><h3>Import trades from CSV</h3><button class="btn ghost" data-act="close">Close</button></div>
     <div class="mbody">
-      ${!hdr ? `<p class="hint">Export a trade history from your platform (MotiveWave, Rithmic R|Trader, Tradovate, NinjaTrader, a prop dashboard) with one row per round-trip trade, then choose the file. You'll match its columns on the next step.</p>
+      ${!hdr ? `<p class="hint"><b>MotiveWave:</b> export your Executions and choose the file. Fills are paired into trades automatically and trades you've already imported are skipped.<br>Other platforms: export a history with one row per round-trip trade, then match its columns on the next step.</p>
         <label class="btn pri" style="align-self:flex-start">Choose CSV file<input type="file" accept=".csv,text/csv,.txt" id="csv-in" hidden></label>` : `
         <p class="hint">${IMP.rows.length - 1} rows found. Match each field to a column. Required fields are marked *.</p>
         <div class="fgrid" style="grid-template-columns:1fr 1fr">
@@ -411,8 +412,9 @@ document.addEventListener('click', async e => {
     case 'import-local': return importLocalIntoSync();
     case 'tf-desc': TF.desc = !TF.desc; return render();
     case 'import-csv': return openImport(d.book);
-    case 'imp-restart': IMP.rows = null; return drawImport();
+    case 'imp-restart': IMP.rows = null; IMP.mw = null; return drawImport();
     case 'imp-go': {
+      if (IMP && IMP.mw) return mwImport();
       const miss = IMPF.filter(f => f[3] && (IMP.map[f[0]] === undefined || IMP.map[f[0]] === '')); if (miss.length) return impPreview();
       const { out } = buildImported(); if (!out.length) return toast('No rows could be read');
       out.forEach(t => saveTrade(t)); closeModal(); IMP = null; S.showDemo = false; toast(`Imported ${out.length} trades`); return render();
@@ -488,7 +490,7 @@ document.addEventListener('change', async e => {
   if (el.id === 'jd-pick' && el.value) { S.sub.jd = el.value; return render(); }
   if (el.id === 'shot-in') { await addShots([...el.files]); return; }
   if (el.id === 'day-shot-in') { await addDayShots([...el.files]); return; }
-  if (el.id === 'csv-in') { const f = el.files[0]; if (!f) return; const rows = parseCSV(await f.text()); if (rows.length < 2) return toast('That file has no data rows'); IMP.rows = rows; IMP.map = guessMap(rows[0]); return drawImport(); }
+  if (el.id === 'csv-in') { const f = el.files[0]; if (!f) return; const rows = parseCSV(await f.text()); if (rows.length < 2) return toast('That file has no data rows'); if (typeof isMWExec === 'function' && isMWExec(rows[0])) { IMP.rows = rows; IMP.mw = mwBuild(rows); return drawImport(); } IMP.rows = rows; IMP.map = guessMap(rows[0]); return drawImport(); }
   if (d.imp) { IMP.map[d.imp] = el.value; return impPreview(); }
   if (d.impo) { IMP[d.impo] = el.value; return impPreview(); }
   if (el.id === 'restore-json') {

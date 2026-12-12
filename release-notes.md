@@ -1,6 +1,6 @@
-- Faster journaling. The trade form no longer has the +/− comments section, and the old custom tags (Mistakes, Emotional state and the rest) fold into a collapsed "More tags" section. It remembers if you open it.
-- The Tiltmeter is retired. Playbook compliance and the psychology module now cover discipline. You can bring both back in Settings → Trade form.
-- Daily journal: the Mood / Plan followed / Session grade dropdowns are gone, since the psychology module's check-in and debrief cover them. Anything you already entered is kept.
-- The Dashboard now leads with process: execution rate (playbook trades over your last 30), rule breaks, your most common break and trades still to classify. A Process panel replaces the Tiltmeter. Your P&L numbers are still there, underneath.
-- New Strategy review section: Edge Finder, the Simulator and the deep Statistics tabs (Time, Trade management, Risk) open once your execution is at 90% or better over 30 classified trades. Until then they show your progress, with an "Open anyway" option for the session.
-- Nothing was deleted. All past comments, tags and journal answers are still stored.
+- Import trades straight from MotiveWave. Export your Executions in MotiveWave, then go to Trades → Import CSV and choose the file. There's no column matching: the journal recognizes the file and pairs the fills into trades on its own.
+- Layered entries and partial exits come through as one trade, with each fill kept. A fill that flips your position is split into the closing trade and the new one.
+- Trades already in your journal are skipped, so you can import overlapping files safely.
+- Pick which journal account each MotiveWave account goes to (or create one). The journal remembers your choice next time.
+- New contracts like MGC are added to your instruments with standard specs. Check the fees in Settings → Instruments.
+- Imported trades arrive Not classified. Add the setup, location, trigger, gates and your stop afterwards.

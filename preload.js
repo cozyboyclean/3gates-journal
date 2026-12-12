@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openDataFolder: () => ipcRenderer.invoke('folder:open'),
   saveImage: (filename, dataUrl) => ipcRenderer.invoke('image:save', filename, dataUrl),
   copyImage: dataUrl => ipcRenderer.invoke('image:copy', dataUrl),
+  setTheme: t => ipcRenderer.invoke('theme:set', t),
   pathFor: file => { try { return webUtils.getPathForFile(file) || ''; } catch (e) { return ''; } },
   addMedia: src => ipcRenderer.invoke('media:add', src),
   deleteMedia: files => ipcRenderer.invoke('media:delete', files),

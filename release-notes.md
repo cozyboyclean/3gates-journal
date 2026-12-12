@@ -1,6 +1,2 @@
-- Import trades straight from MotiveWave. Export your Executions in MotiveWave, then go to Trades → Import CSV and choose the file. There's no column matching: the journal recognizes the file and pairs the fills into trades on its own.
-- Layered entries and partial exits come through as one trade, with each fill kept. A fill that flips your position is split into the closing trade and the new one.
-- Trades already in your journal are skipped, so you can import overlapping files safely.
-- Pick which journal account each MotiveWave account goes to (or create one). The journal remembers your choice next time.
-- New contracts like MGC are added to your instruments with standard specs. Check the fees in Settings → Instruments.
-- Imported trades arrive Not classified. Add the setup, location, trigger, gates and your stop afterwards.
+- Dark mode switch: choose Auto, Light or Dark at the bottom of the sidebar or in Settings → Appearance. Auto follows your Windows setting, like before.
+- Your choice is remembered, and the window frame matches it.

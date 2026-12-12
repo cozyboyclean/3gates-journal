@@ -336,9 +336,10 @@ function goto(v) { S.view = v; closeDrawer(); try { history.replaceState(null, '
 function accEl(el) { const a = el.closest('[data-acc]'); return a && S.settings.accounts.find(x => x.id === a.dataset.acc); }
 
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-nav],[data-trade],[data-sub],[data-dir],[data-stat],[data-cmtpick],[data-delexit],[data-delshot],[data-zoom],[data-edit],[data-dup],[data-del],[data-simex],[data-cal],[data-day],[data-jd],[data-delinst],[data-delsetup],[data-delstat],[data-delval],[data-addval],[data-rate],[data-delcmt],[data-addcmt],[data-deltx],[data-scrim],[data-book],[data-miss],[data-delmissr],[data-pbset],[data-pbadd],[data-pbdelloc],[data-pbtrig],[data-pbdel],[data-pbdelyes],[data-pbloctag],[data-delentry],[data-daydelshot]');
+  const el = e.target.closest('[data-act],[data-nav],[data-trade],[data-sub],[data-dir],[data-stat],[data-cmtpick],[data-delexit],[data-delshot],[data-zoom],[data-edit],[data-dup],[data-del],[data-simex],[data-cal],[data-day],[data-jd],[data-delinst],[data-delsetup],[data-delstat],[data-delval],[data-addval],[data-rate],[data-delcmt],[data-addcmt],[data-deltx],[data-scrim],[data-book],[data-miss],[data-delmissr],[data-pbset],[data-pbadd],[data-pbdelloc],[data-pbtrig],[data-pbdel],[data-pbdelyes],[data-pbloctag],[data-delentry],[data-daydelshot],[data-themeset]');
   if (!el) return;
   const d = el.dataset;
+  if (d.themeset) { S.settings.theme = d.themeset; saveSettings(); return render(); }
   if (d.scrim) { if (e.target === el) discardForm(); return; }
   if (d.zoom) {
     const lb = document.createElement('div'); lb.className = 'lightbox';

@@ -31,7 +31,7 @@ function renderSide() {
     <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V9M12 20V4M19 20v-7"/></svg></span>
     <div><b>3 Gates</b><span>Trade journal</span></div></div>
     ${NAV.map(([sec, items]) => (sec === 'Analytics' && S.settings.showComments ? [sec, [...items, ['tilt', 'Tiltmeter', 'tilt']]] : [sec, items])).map(([sec, items]) => `<div class="navsec">${sec}</div>` + items.map(([id, label, ic]) => `<button class="nav ${S.view === id ? 'on' : ''}" data-nav="${id}">${icon(ic)}${label}</button>`).join('')).join('')}
-    <div class="side-foot">${sync}</div>`;
+    <div class="side-foot stack" style="gap:10px">${themeSeg()}${sync}</div>`;
 }
 function renderFilters() {
   const show = !['config', 'accounts'].includes(S.view);
@@ -49,7 +49,21 @@ function demoBanner() {
   return h;
 }
 
+/* ---------- theme: settings.theme = 'system' | 'light' | 'dark' ---------- */
+const THEMES = [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
+let lastTheme = null;
+function applyTheme() {
+  const t = (S.settings && S.settings.theme) || 'system'; const root = document.documentElement;
+  if (t === 'system') { if (DESK && root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }   // on the web the viewer sets data-theme itself
+  else if (root.getAttribute('data-theme') !== t) root.setAttribute('data-theme', t);
+  if (t !== lastTheme) { lastTheme = t; if (DESK && DESK.setTheme) DESK.setTheme(t).catch(() => { }); }
+}
+function themeSeg() {
+  const t = (S.settings && S.settings.theme) || 'system';
+  return `<div class="seg themeseg" role="group" aria-label="Theme">${THEMES.map(([k, l]) => `<button class="${t === k ? 'on' : ''}" data-themeset="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>`;
+}
 function render() {
+  applyTheme();
   if (!VIEWS[S.view]) S.view = 'dashboard';
   killCharts();
   renderSide(); renderFilters();
@@ -631,7 +645,8 @@ VIEWS.accounts = {
 VIEWS.config = {
   html() {
     const s = S.settings;
-    return `${pbSettingsPanel()}
+    return `<div class="panel stack"><h2>Appearance</h2><div class="row" style="gap:14px"><span class="muted">Theme</span>${themeSeg()}<span class="hint">Auto follows your Windows light / dark setting.</span></div></div>
+    ${pbSettingsPanel()}
     <div class="grid g2">
       <div class="panel stack"><h2>Instruments <small>point value drives P&L</small></h2>
         <div class="tbl-wrap"><table><thead><tr><th>Symbol</th><th>$ / point</th><th>Tick size</th><th>Fee / contract (round trip)</th><th></th></tr></thead><tbody>

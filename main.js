@@ -64,6 +64,11 @@ ipcMain.handle('image:save', async (e, filename, dataUrl) => {
   await fs.promises.writeFile(r.filePath, Buffer.from(m[1], 'base64'));
   return r.filePath;
 });
+ipcMain.handle('theme:set', (e, t) => {
+  nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system';
+  if (win) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#0e131d' : '#eef1f6');
+  return true;
+});
 ipcMain.handle('image:copy', async (e, dataUrl) => {
   const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m) throw new Error('Not a PNG image');
   const buf = Buffer.from(m[1], 'base64');

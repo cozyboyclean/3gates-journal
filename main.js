@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, protocol, clipboard, nativeImage } = require('electron');
 const { Readable } = require('stream');
 const crypto = require('crypto');
 
@@ -56,6 +56,23 @@ ipcMain.handle('file:save', async (e, filename, data) => {
   return r.filePath;
 });
 ipcMain.handle('folder:open', () => shell.openPath(dataDir()));
+// Weekly recap image: PNG from a data: URL, saved where the user picks (Pictures by default) or put on the clipboard
+ipcMain.handle('image:save', async (e, filename, dataUrl) => {
+  const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m) throw new Error('Not a PNG image');
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('pictures'), path.basename(filename)), filters: [{ name: 'PNG image', extensions: ['png'] }] });
+  if (r.canceled || !r.filePath) return null;
+  await fs.promises.writeFile(r.filePath, Buffer.from(m[1], 'base64'));
+  return r.filePath;
+});
+ipcMain.handle('image:copy', async (e, dataUrl) => {
+  const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m) throw new Error('Not a PNG image');
+  const buf = Buffer.from(m[1], 'base64');
+  // older Electron: writeImage; Electron 44+: async write([ClipboardItem])
+  if (typeof clipboard.writeImage === 'function') { const img = nativeImage.createFromBuffer(buf); if (img.isEmpty()) throw new Error('Not an image'); clipboard.writeImage(img); return true; }
+  const { ClipboardItem } = require('electron');
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([buf], { type: 'image/png' }) })]);
+  return true;
+});
 
 /* ---------- storage settings: where clips live, and the external-drive backup ---------- */
 const cfgFile = () => path.join(dataDir(), 'storage.json');

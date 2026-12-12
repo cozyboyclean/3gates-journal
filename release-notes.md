@@ -1,2 +1,4 @@
-- Live session: a new "Today's levels" panel under the live session box. It shows today's key levels (upside targets, lines in the sand, operational pivot, downside targets) and your GEX levels (call wall, put wall, zero gamma, others) with their notes. Your levels are visible while you trade, without switching to the Daily journal.
-- "Edit in Daily journal" jumps straight to today's entry to change them.
+- New Weekly recap (under Journal): a share-ready card of any week. It shows net P&L after fees, trades and win rate, totals per instrument (points or R), a P&L curve by trade split by day, and each day's result.
+- Save image saves a PNG to your Pictures folder. Copy image puts it on the clipboard so you can paste it straight into a post.
+- Options: show dollars or R only (hides every dollar figure), post size (4:5) or story size (9:16), and your handle on the card.
+- Only executed trades count. Backtest and missed trades are left out, and the account selector at the top applies.

@@ -12,6 +12,13 @@ contextBridge.exposeInMainWorld('desktop', {
   pathFor: file => { try { return webUtils.getPathForFile(file) || ''; } catch (e) { return ''; } },
   addMedia: src => ipcRenderer.invoke('media:add', src),
   deleteMedia: files => ipcRenderer.invoke('media:delete', files),
+  ai: { // Claude reviews. The key goes in once and never comes back out to the page.
+    status: () => ipcRenderer.invoke('ai:status'),
+    setKey: key => ipcRenderer.invoke('ai:setKey', key),
+    clearKey: () => ipcRenderer.invoke('ai:clearKey'),
+    review: req => ipcRenderer.invoke('ai:review', req),
+    stop: () => ipcRenderer.invoke('ai:stop')
+  },
   storage: {
     get: () => ipcRenderer.invoke('storage:get'),
     pickMedia: () => ipcRenderer.invoke('storage:pickMedia'),

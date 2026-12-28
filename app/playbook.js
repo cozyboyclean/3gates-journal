@@ -91,7 +91,7 @@ function pbClassify(t) {
 }
 function pbPill(t) { const c = pbClassify(t); const [l, k, tip] = PB_CLASS[c.status]; return `<span class="pill ${k}" title="${esc(c.reasons.concat(c.unknown.map(u => u + ' unknown')).join(' · ') || tip)}">${l}</span>`; }
 
-/* extra Edge Finder / Simulator dimensions */
+/* extra dimensions for Edge, Edge Finder and Simulator */
 function pbDims() {
   const nm = (kind, id) => { const x = pbRef(kind, id); return x ? `${pbCode(x)} · ${x.name}` : '(none)'; };
   return [
@@ -137,7 +137,7 @@ function pbFormSection() {
         <div class="f span4"><label>Locations · where (Gate 2) <span class="faint" style="text-transform:none;letter-spacing:0">pick every reference the trade was framed on</span></label>${pbLocChips(pbLocs(p))}</div>
         <div class="f span4"><label>Execution triggers · when (Gate 3) <span class="faint" style="text-transform:none;letter-spacing:0">pick every one that printed</span></label>${pbTrigChips(pbTrigIds(p))}</div>
         <div class="f span2"><label>Auction thesis (written before entry)</label><textarea class="inp" data-pb="thesis" rows="2" placeholder="Why the opportunity exists, before the trigger">${esc(p.thesis || '')}</textarea></div>
-        <div class="f span2"><label>Trigger evidence (what actually printed)</label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Timing, big trades, delta, DOM, footprint">${esc(p.evidence || '')}</textarea></div>
+        ${(F.shots || []).some(isVid) && !(p.evidence || '').trim() ? '<div class="f span2"><label>Trigger evidence</label><p class="hint" style="margin:0">Your clip is the evidence. Nothing to type.</p></div>' : `<div class="f span2"><label>Trigger evidence (what actually printed)</label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Timing, big trades, delta, DOM, footprint">${esc(p.evidence || '')}</textarea></div>`}
       </div>
       <div class="fgrid">
         ${pbYN('g1', 'Gate 1 pass · market state', 'Market state confirmed by your defined criteria')}

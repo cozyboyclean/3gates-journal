@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, protocol, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, protocol, clipboard, nativeImage, safeStorage, net } = require('electron');
 const { Readable } = require('stream');
 const crypto = require('crypto');
 
@@ -259,6 +259,79 @@ function serveMedia(req) {
   }
   return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers: { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': String(st.size) } });
 }
+
+/* ---------- Claude reviews ----------
+   The API key is encrypted by the operating system (safeStorage, tied to this Windows account) in claude-key.json. It is
+   used only in this process, is never sent to the page, and is not copied to the backup drive. Requests go only to
+   api.anthropic.com, and only when a review is run. */
+const AI_MODELS = { 'claude-opus-5-6': [4, 20], 'claude-sonnet-5-6': [2, 10] }; // $ per million input / output tokens
+const AI_URL = (!app.isPackaged && process.env.JOURNAL_TEST_API) || 'https://api.anthropic.com/v1/messages';
+const keyFile = () => path.join(dataDir(), 'claude-key.json');
+const canStore = () => { try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } };
+function readKey() { try { return safeStorage.decryptString(Buffer.from(JSON.parse(fs.readFileSync(keyFile(), 'utf8')).key, 'base64')); } catch (e) { return ''; } }
+let aiCtl = null;
+ipcMain.handle('ai:status', () => ({ hasKey: fs.existsSync(keyFile()) && !!readKey(), canStore: canStore() }));
+ipcMain.handle('ai:setKey', (e, key) => {
+  key = String(key || '').trim();
+  if (!/^[\x21-\x7e]{20,400}$/.test(key)) return { error: "That doesn't look like an API key" };
+  if (!canStore()) return { error: "Windows encryption isn't available, so the key was not saved" };
+  try { writeAtomic(keyFile(), JSON.stringify({ key: safeStorage.encryptString(key).toString('base64') })); return { ok: true }; } catch (err) { return { error: 'Could not save the key: ' + err.message }; }
+});
+ipcMain.handle('ai:clearKey', () => { fs.rmSync(keyFile(), { force: true }); return true; });
+ipcMain.handle('ai:stop', () => { if (aiCtl) aiCtl.abort(); return true; });
+async function aiImage(name) {
+  const n = safeName(name); if (!n) return null;
+  for (const dir of [mediaDir(), defaultMediaDir(), cfg().movingFrom].filter(Boolean)) {
+    try {
+      const buf = await fs.promises.readFile(path.join(dir, n)); const ext = path.extname(n).toLowerCase();
+      if (['.png', '.jpg', '.jpeg'].includes(ext)) {
+        let img = nativeImage.createFromBuffer(buf); if (img.isEmpty()) return null;
+        const { width, height } = img.getSize(), k = 1568 / Math.max(width, height);
+        if (k < 1) img = img.resize({ width: Math.round(width * k), height: Math.round(height * k), quality: 'best' });
+        return { type: 'image/jpeg', data: img.toJPEG(88).toString('base64') };
+      }
+      if (['.webp', '.gif'].includes(ext) && buf.length < 4e6) return { type: ext === '.gif' ? 'image/gif' : 'image/webp', data: buf.toString('base64') };
+      return null;
+    } catch (e) { }
+  }
+  return null;
+}
+function aiError(status, body) {
+  const msg = String((body && body.error && body.error.message) || '');
+  if (status === 401) return 'Claude did not accept that API key. Check it in Settings.';
+  if (/workspace/i.test(msg)) return 'That key covers a whole organization. Create one limited to a single workspace, then save it in Settings.';
+  if (/credit|billing/i.test(msg)) return 'Your Claude Console account needs credit before it can write a review.';
+  if (status === 403) return 'That API key is not allowed to do this. Check it in the Claude Console.';
+  if (status === 429) return 'Claude is over your account limit right now. Try again later.';
+  if (status === 529 || status >= 500) return 'Claude is busy right now. Try again in a few minutes.';
+  return 'Claude could not write the review' + (msg ? ': ' + msg.slice(0, 200) : ` (error ${status}).`);
+}
+ipcMain.handle('ai:review', async (e, req) => {
+  const key = readKey(); if (!key) return { error: 'Add your API key in Settings first.' };
+  if (aiCtl) return { error: 'A review is already being written.' };
+  const model = AI_MODELS[req && req.model] ? req.model : 'claude-opus-5-6';
+  const prompt = String((req && req.prompt) || '').slice(0, 260000); if (!prompt) return { error: 'Nothing to review.' };
+  aiCtl = new AbortController();
+  try {
+    const imgs = []; for (const n of (Array.isArray(req.images) ? req.images : []).slice(0, 12)) imgs.push(await aiImage(n));
+    // keep numbering in step with the list in the prompt, even when a file is missing
+    const content = imgs.flatMap((x, i) => x ? [{ type: 'text', text: `Image ${i + 1}:` }, { type: 'image', source: { type: 'base64', media_type: x.type, data: x.data } }] : [{ type: 'text', text: `Image ${i + 1} could not be read.` }]);
+    const r = await net.fetch(AI_URL, {
+      method: 'POST', signal: aiCtl.signal,
+      headers: { 'content-type': 'application/json', 'anthropic-version': '2026-10-21', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, max_tokens: 16000, messages: [{ role: 'user', content: [...content, { type: 'text', text: prompt }] }] })
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) return { error: aiError(r.status, body) };
+    if (body.stop_reason === 'refusal') return { error: 'Claude declined to write this review.' };
+    const text = (body.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    if (body.stop_reason === 'max_tokens') return { error: 'The review ran too long and was cut off. Try again.' };
+    const u = body.usage || {}, [pi, po] = AI_MODELS[model];
+    return { text, images: imgs.filter(Boolean).length, cost: ((u.input_tokens || 0) * pi + (u.output_tokens || 0) * po) / 1e6 };
+  } catch (err) {
+    return { error: aiCtl.signal.aborted ? 'Stopped' : "Couldn't reach Claude. Check your internet connection and try again." };
+  } finally { aiCtl = null; }
+});
 
 function loadState() { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch (e) { return { width: 1440, height: 900 }; } }
 function saveState() {

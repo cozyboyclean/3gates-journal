@@ -3,10 +3,6 @@
    Uses executed trades only (allTrades('live')), closed, filtered by the global account selector. */
 'use strict';
 
-IC.share = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>';
-(() => { const j = NAV.find(s => s[0] === 'Journal'); if (j && !j[1].some(x => x[0] === 'recap')) j[1].splice(4, 0, ['recap', 'Weekly recap', 'share']); })();
-TITLES.recap = 'Weekly recap';
-
 const recapOpt = () => Object.assign({ money: true, metric: 'pts', handle: '', fmt: 'post' }, S.settings.recap || {});
 function setRecapOpt(k, v) { S.settings.recap = Object.assign(recapOpt(), { [k]: v }); saveSettings(); }
 function mondayOf(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
@@ -120,7 +116,7 @@ function drawRecap(cv, D, o) {
 }
 
 /* ---------- view ---------- */
-VIEWS.recap = {
+const RECAP = { // the Share card tab of Reviews
   html() {
     const o = recapOpt(); const mon = recapWeekStart(); const D = recapData(mon);
     const prev = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 7), next = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
@@ -147,7 +143,7 @@ VIEWS.recap = {
   }
 };
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-rcopt],[data-rcweek],[data-act="recap-save"],[data-act="recap-copy"]'); if (!el || S.view !== 'recap') return;
+  const el = e.target.closest('[data-rcopt],[data-rcweek],[data-act="recap-save"],[data-act="recap-copy"]'); if (!el || !$('#recap-cv')) return;
   const d = el.dataset;
   if (d.rcopt) { setRecapOpt(d.rcopt, d.val === 'true' ? true : d.val === 'false' ? false : d.val); return render(); }
   if (d.rcweek) { S.sub.rw = d.rcweek; return render(); }
@@ -164,4 +160,4 @@ document.addEventListener('click', async e => {
   try { const blob = await new Promise(r => cv.toBlob(r, 'image/png')); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Image copied. Paste it into your post.'); }
   catch (err) { toast("Copying images isn't allowed here. Use Save image instead."); }
 }, true);
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.rchandle) { setRecapOpt('handle', e.target.value.trim()); if (S.view === 'recap') render(); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.rchandle) { setRecapOpt('handle', e.target.value.trim()); if ($('#recap-cv')) render(); } });

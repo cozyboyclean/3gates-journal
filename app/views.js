@@ -18,27 +18,42 @@ const IC = {
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const NAV = [
-  ['Journal', [['dashboard', 'Dashboard', 'dash'], ['trades', 'Trades', 'trades'], ['review', 'Backtest & missed', 'replay'], ['diary', 'Daily journal', 'journal'], ['calendar', 'Calendar', 'cal']]],
-  ['Analytics', [['analytics', 'Statistics', 'stats'], ['playbook', 'Playbook', 'book'], ['gap', 'Executed vs backtest', 'gap']]],
-  ['Strategy review', [['edge', 'Edge Finder', 'edge'], ['simulator', 'Simulator', 'sim']]],
+  ['Trading', [['today', 'Today', 'sun'], ['trades', 'Trades', 'trades'], ['review', 'Backtest & missed', 'replay']]],
+  ['Review', [['dashboard', 'Dashboard', 'dash'], ['tagedge', 'Edge', 'edge'], ['reviews', 'Reviews', 'journal'], ['playbook', 'Playbook', 'book']]],
   ['Manage', [['accounts', 'Accounts', 'acct'], ['config', 'Settings', 'gear']]],
 ];
-const TITLES = { playbook: 'Playbook compliance', review: 'Backtest & missed trades', gap: 'Executed vs backtest & missed', dashboard: 'Dashboard', trades: 'Trades', diary: 'Daily journal', calendar: 'Calendar', analytics: 'Statistics', edge: 'Edge Finder', tilt: 'Tiltmeter', simulator: 'Simulator', accounts: 'Accounts', config: 'Settings' };
+// Tools that judge the strategy. They join the sidebar only once execution has earned it (see strategyGate).
+const NAV_STRATEGY = ['Strategy review', [['analytics', 'Statistics', 'stats'], ['gap', 'Executed vs backtest', 'gap'], ['edge', 'Edge Finder', 'edge'], ['simulator', 'Simulator', 'sim']]];
+const TITLES = { today: 'Today', tagedge: 'Edge', reviews: 'Reviews', playbook: 'Playbook compliance', review: 'Backtest & missed trades', gap: 'Executed vs backtest & missed', dashboard: 'Dashboard', trades: 'Trades', analytics: 'Statistics', edge: 'Edge Finder', tilt: 'Tiltmeter', simulator: 'Simulator', accounts: 'Accounts', config: 'Settings' };
+/* Screens merged into others in 1.18.0. Old links and saved positions land on the page that took them over. */
+const MOVED = { diary: 'today', live: 'today', gex: 'today', mind: 'dashboard', mental: 'config', calendar: ['trades', 'tv', 'cal'], recap: ['reviews', 'rvp', 'share'] };
+function resolveView() {
+  const m = MOVED[S.view];
+  if (Array.isArray(m)) { S.view = m[0]; S.sub[m[1]] = m[2]; } else if (m) S.view = m;
+  if (NAV_STRATEGY[1].some(x => x[0] === S.view) && !strategyGate().open) S.view = 'dashboard';
+  if (!VIEWS[S.view]) S.view = 'dashboard';
+}
+function navSections() {
+  const L = NAV.map(([sec, items]) => [sec, sec === 'Review' && S.settings.showComments ? [...items, ['tilt', 'Tiltmeter', 'tilt']] : items]);
+  if (S.loaded && strategyGate().open) L.splice(2, 0, NAV_STRATEGY);
+  return L;
+}
 
 function renderSide() {
   const sync = Store.mode === 'db' ? `<span class="sync ok"><i></i>Synced to your account</span>` : Store.mode === 'local' ? (DESK ? `<span class="sync ok"><i></i>Saved on this PC</span>` : `<span class="sync local"><i></i>Saved in this browser</span>`) : `<span class="sync"><i></i>Connecting…</span>`;
   $('#side').innerHTML = `
     <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V9M12 20V4M19 20v-7"/></svg></span>
     <div><b>3 Gates</b><span>Trade journal</span></div></div>
-    ${NAV.map(([sec, items]) => (sec === 'Analytics' && S.settings.showComments ? [sec, [...items, ['tilt', 'Tiltmeter', 'tilt']]] : [sec, items])).map(([sec, items]) => `<div class="navsec">${sec}</div>` + items.map(([id, label, ic]) => `<button class="nav ${S.view === id ? 'on' : ''}" data-nav="${id}">${icon(ic)}${label}</button>`).join('')).join('')}
+    ${navSections().map(([sec, items]) => `<div class="navsec">${sec}</div>` + items.map(([id, label, ic]) => `<button class="nav ${S.view === id ? 'on' : ''}" data-nav="${id}">${icon(ic)}${label}</button>`).join('')).join('')}
     <div class="side-foot stack" style="gap:10px">${themeSeg()}${sync}</div>`;
 }
 function renderFilters() {
-  const show = !['config', 'accounts'].includes(S.view);
+  const show = !['config', 'accounts', 'today'].includes(S.view) && !(S.view === 'reviews' && S.sub.rvp !== 'share');
+  const noRange = S.view === 'reviews' || (S.view === 'trades' && S.sub.tv === 'cal');
   const acc = S.settings.accounts;
   $('#gfilters').innerHTML = (show ? `
     <select class="sel" id="g-acc" aria-label="Account"><option value="all">All accounts</option>${acc.map(a => `<option value="${esc(a.id)}" ${G.account === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
-    ${['calendar', 'diary'].includes(S.view) ? '' : `<select class="sel" id="g-range" aria-label="Date range">${[['all', 'All time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['ytd', 'Year to date'], ['custom', 'Custom range']].map(([v, l]) => `<option value="${v}" ${G.range === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${noRange ? '' : `<select class="sel" id="g-range" aria-label="Date range">${[['all', 'All time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['ytd', 'Year to date'], ['custom', 'Custom range']].map(([v, l]) => `<option value="${v}" ${G.range === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     ${G.range === 'custom' ? `<input class="inp" type="date" id="g-from" value="${esc(G.from)}" aria-label="From"><input class="inp" type="date" id="g-to" value="${esc(G.to)}" aria-label="To">` : ''}`}` : '')
     + `<button class="btn pri" data-act="new-trade">${icon('plus')}Add trade</button>`;
 }
@@ -64,13 +79,13 @@ function themeSeg() {
 }
 function render() {
   applyTheme();
-  if (!VIEWS[S.view]) S.view = 'dashboard';
+  resolveView();
   killCharts();
   renderSide(); renderFilters();
   $('#vtitle').textContent = TITLES[S.view];
   if (!S.loaded) { $('#view').innerHTML = `<div class="panel empty">Loading your journal…</div>`; return; }
   const v = VIEWS[S.view];
-  $('#view').innerHTML = `<div class="stack" style="gap:16px">${['config', 'accounts'].includes(S.view) ? '' : demoBanner()}${v.html()}</div>`;
+  $('#view').innerHTML = `<div class="stack" style="gap:16px">${['config', 'accounts'].includes(S.view) ? '' : demoBanner()}${typeof reviewBanner === 'function' ? reviewBanner() : ''}${v.html()}</div>`;
   v.after && v.after();
 }
 
@@ -100,15 +115,17 @@ function processBars(pr) {
   return `<div class="stack" style="gap:8px">${rows.map(([k, l]) => `<div class="row" style="gap:10px;flex-wrap:nowrap"><span style="width:110px;flex:none" class="muted">${l}</span><div class="bar" style="flex:1"><i style="left:0;width:${pr.n ? pr.c[k] / pr.n * 100 : 0}%;background:${col[k]}"></i></div><b class="num" style="width:28px;text-align:right">${pr.c[k]}</b></div>`).join('')}</div>`;
 }
 const GATE_N = 30, GATE_RATE = 0.9;
-function strategyGate() { const pr = processSummary(GATE_N); return { pr, open: !!S.sub.unlockStrategy || (pr.decided >= GATE_N && pr.rate >= GATE_RATE) }; }
-function strategyLock() {
-  const { pr } = strategyGate();
-  return `<div class="panel empty" style="max-width:640px;margin:0 auto;text-align:left">
-    <h2 style="justify-content:flex-start">Strategy review opens at 90% execution</h2>
-    <p>Your rule: assume the edge exists, and judge the strategy only once execution is above 90% over a meaningful sample. These tools slice results by setup, time and management, which pulls attention to outcomes before the process is proven.</p>
-    <div class="kv" style="margin:14px 0"><div><label>Decided trades</label><b>${pr.decided} / ${GATE_N}</b></div><div><label>Execution</label><b class="${pr.rate >= GATE_RATE ? 'pos' : 'neg'}">${pr.rate == null ? '—' : pct(pr.rate, 0)}</b></div><div><label>Needed</label><b>90%</b></div></div>
-    <p class="hint">Decided trades are classified as Playbook or Off-playbook. Research, Undetermined and Not classified trades don't count yet.</p>
-    <div class="row"><button class="btn" data-nav="playbook">See playbook compliance</button><button class="btn ghost" data-act="unlock-strategy">Open anyway for this session</button></div></div>`;
+function strategyGate() { const pr = processSummary(GATE_N); return { pr, open: pr.decided >= GATE_N && pr.rate >= GATE_RATE }; }
+/* Share of the planned move that winners kept, over winners whose best price reached the target. */
+function targetKept(L) {
+  const near = (t, v) => isNum(v) && isNum(t.entry) && t.entry && Math.abs(v / t.entry - 1) < .05; // ignores typos in the price
+  let got = 0, pot = 0, n = 0;
+  for (const t of L) {
+    if (!t._.closed || !(t._.pnl > 0) || !near(t, t.target) || !near(t, t.mfe)) continue;
+    const sg = t.dir === 'short' ? -1 : 1; if ((t.mfe - t.target) * sg < 0 || (t.target - t.entry) * sg <= 0) continue;
+    n++; got += t._.pnl; pot += (t.target - t.entry) * sg * t._.size * t._.pv - t._.fees;
+  }
+  return { n, got, pot, rate: pot > 0 ? got / pot : null };
 }
 
 /* ---------- Dashboard ---------- */
@@ -118,14 +135,15 @@ VIEWS.dashboard = {
     const L = closedScoped(); const m = metrics(L);
     if (!L.length) return noData('No closed trades in this range yet. Add a trade or widen the date range.');
     const recent = [...L].reverse().slice(0, 8);
-    const setups = setupBreak(L, 'pb_htf');
-    const longM = metrics(L.filter(t => t.dir !== 'short')), shortM = metrics(L.filter(t => t.dir === 'short'));
-    const pr = processSummary();
+    const pr = processSummary(), gate = strategyGate(), kept = targetKept(L);
+    const E = psyEvals(), P = E.length ? psyAgg(E) : null, r10 = avg(E.slice(-10).map(e => e.score));
+    const lost = P ? Object.keys(PSY_W).map(k => [PSY_CAT[k], P.lost[k] / P.n]).sort((a, b) => b[1] - a[1]) : [];
+    const top = lost.length ? Math.max(1, lost[0][1]) : 1;
     return `
     <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       ${kpi('Execution', pr.rate == null ? '—' : pct(pr.rate, 0), pr.decided ? `playbook trades, last ${pr.decided} decided` : 'classify trades to measure it', pr.rate == null ? '' : pr.rate >= .9 ? 'pos' : pr.rate < .7 ? 'neg' : '')}
-      ${kpi('Rule breaks', pr.off, `in your last ${pr.n} trades`, pr.off ? 'neg' : 'pos')}
-      ${kpi('Most common break', pr.top ? esc(pr.top[0]) : 'None', pr.top ? `${pr.top[1]} time${pr.top[1] > 1 ? 's' : ''}` : '')}
+      ${kpi('Process score', r10 == null ? '—' : Math.round(r10), r10 == null ? 'fill in Today to score a session' : `average of your last ${Math.min(10, E.length)} session${E.length === 1 ? '' : 's'}`, r10 == null ? '' : psyBand(r10)[1])}
+      ${kpi('Rule breaks', pr.off, pr.top ? `most common: ${esc(pr.top[0])}` : `in your last ${pr.n} trades`, pr.off ? 'neg' : 'pos')}
       ${kpi('Not classified', pr.unrev, pr.unrev ? 'trades to review' : 'all caught up')}
     </div>
     <div class="kpis">
@@ -133,30 +151,27 @@ VIEWS.dashboard = {
       ${kpi('Win rate', pct(m.wr), `${m.wins}W · ${m.losses}L · ${m.be}BE`)}
       ${kpi('Profit factor', m.pf === Infinity ? '∞' : f2(m.pf), `${fmt$(m.gw)} / ${fmt$(m.gl)}`)}
       ${kpi('Expectancy', fmtR(m.expR), `${fmtS$(m.exp)} per trade`, cls(m.expR))}
-      ${kpi('Avg win / loss', `${fmtR(m.avgWR)}`, `loss ${fmtR(m.avgLR)} · payoff ${f2(m.payoff)}`)}
-      ${kpi('Max drawdown', fmt$(m.mdd), `${fmtR(m.rdd)} in R`, m.mdd < 0 ? 'neg' : '')}
+      ${kpi('Avg win / loss', `${fmtR(m.avgWR)}`, `loss ${fmtR(m.avgLR)}`)}
+      ${kpi('Kept of target', pct(kept.rate, 0), kept.n ? `${kept.n} winners that got there` : 'needs target and best price')}
     </div>
     <div class="grid g32">
       <div class="panel"><h2>Equity curve <small>cumulative net P&L</small></h2><div class="chart tall"><canvas id="c-eq"></canvas></div></div>
       <div class="panel"><h2>Process <small>last ${pr.n} trades</small><button class="btn sm ghost" data-nav="playbook">Details</button></h2>
         ${processBars(pr)}
-        ${pr.breaks.length ? `<div class="lbl" style="margin:14px 0 6px">Rule breaks</div><table><tbody>${pr.breaks.slice(0, 5).map(([r, n]) => `<tr><td style="white-space:normal">${esc(r)}</td><td class="r num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin-top:12px">No rule breaks in these trades.</p>'}</div>
+        ${pr.breaks.length ? `<div class="lbl" style="margin:14px 0 6px">Rule breaks</div><table><tbody>${pr.breaks.slice(0, 4).map(([r, n]) => `<tr><td style="white-space:normal">${esc(r)}</td><td class="r num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin-top:12px">No rule breaks in these trades.</p>'}
+        ${gate.open ? '' : `<p class="hint" style="margin-top:12px">Statistics, Edge Finder, Simulator and Executed vs backtest appear in the sidebar at 90% execution over ${GATE_N} decided trades. You have ${gate.pr.decided}${gate.pr.rate == null ? '' : ` at ${pct(gate.pr.rate, 0)}`}.</p>`}</div>
     </div>
-    <div class="grid g3">
-      <div class="panel"><h2>Daily P&L <small>last 30 sessions</small></h2><div class="chart short"><canvas id="c-daily"></canvas></div></div>
-      <div class="panel"><h2>By HTF setup</h2>${miniTable(setups)}</div>
-      <div class="panel"><h2>Long vs short</h2>
-        <table><thead><tr><th></th><th class="r">Trades</th><th class="r">Win %</th><th class="r">Exp.</th><th class="r">Net</th></tr></thead><tbody>
-        <tr><td><span class="pill long">Long</span></td><td class="r num">${longM.n}</td><td class="r num">${pct(longM.wr, 0)}</td><td class="r num ${cls(longM.expR)}">${fmtR(longM.expR)}</td><td class="r num ${cls(longM.net)}">${fmtS$(longM.net)}</td></tr>
-        <tr><td><span class="pill short">Short</span></td><td class="r num">${shortM.n}</td><td class="r num">${pct(shortM.wr, 0)}</td><td class="r num ${cls(shortM.expR)}">${fmtR(shortM.expR)}</td><td class="r num ${cls(shortM.net)}">${fmtS$(shortM.net)}</td></tr>
-        </tbody></table>
-        <div class="kv" style="margin-top:14px">
-          <div><label>Green days</label><b>${m.greenDays}/${m.days}</b></div>
-          <div><label>Best day</label><b class="pos">${fmt$(m.bestDay)}</b></div>
-          <div><label>Worst day</label><b class="neg">${fmt$(m.worstDay)}</b></div>
-        </div></div>
-    </div>
-    <div class="panel"><h2>Recent trades <button class="btn sm ghost" data-nav="trades">View all</button></h2>${tradeTable(recent, true)}</div>`;
+    ${P ? `<div class="grid g2">
+      <div class="panel"><h2>Where your process score loses points <small>per session, ${P.n} session${P.n === 1 ? '' : 's'}</small></h2><div class="stack" style="gap:8px">${lost.map(([l, v]) => `<div class="row" style="gap:10px;flex-wrap:nowrap"><span class="muted" style="width:200px;flex:none">${l}</span><div class="bar" style="flex:1"><i style="left:0;width:${v / top * 100}%;background:var(--accent)"></i></div><b class="num" style="width:40px;text-align:right">${v.toFixed(1)}</b></div>`).join('')}</div></div>
+      <div class="panel"><h2>Under pressure <small>same sessions</small></h2><table><tbody>
+        <tr><td>Urges and impulses resisted</td><td class="r num">${P.resist == null ? '—' : `${pct(P.resist, 0)} (${P.R} of ${P.R + P.A})`}</td></tr>
+        <tr><td>Next trade valid after a loss</td><td class="r num">${P.after.L[1] ? `${pct(P.after.L[0] / P.after.L[1], 0)} (${P.after.L[1]})` : '—'}</td></tr>
+        <tr><td>Next trade valid after a win</td><td class="r num">${P.after.W[1] ? `${pct(P.after.W[0] / P.after.W[1], 0)} (${P.after.W[1]})` : '—'}</td></tr>
+        <tr><td>Risk rules broken</td><td class="r num ${P.riskV ? 'neg' : 'pos'}">${P.riskV}</td></tr>
+        <tr><td>Valid setups missed from hesitation or doubt</td><td class="r num">${P.hesMiss}</td></tr>
+        <tr><td>Sessions in a row with no rule break</td><td class="r num">${P.streak}</td></tr></tbody></table></div></div>` : ''}
+    <div class="panel"><h2>Recent trades <button class="btn sm ghost" data-nav="trades">View all</button></h2>${tradeTable(recent, true)}</div>
+    <details class="fsec" data-fsec="allstats" ${fsecOpen('allstats') ? 'open' : ''}><summary>All the numbers</summary>${statTable(L)}</details>`;
   },
   after() {
     const L = closedScoped(); if (!L.length) return; const T = tok();
@@ -164,13 +179,6 @@ VIEWS.dashboard = {
     mkChart('c-eq', {
       type: 'line', data: { labels: L.map((t, i) => i + 1), datasets: [{ data: eq, borderColor: T('accent'), borderWidth: 2, pointRadius: 0, tension: .15, fill: { target: 'origin', above: T('accent-soft'), below: T('neg-soft') } }] },
       options: { scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 }, title: { display: true, text: 'Trade #' } }, y: { ticks: { callback: v => fmt$(v) } } }, plugins: { tooltip: { callbacks: { title: i => `#${i[0].label} · ${fmtDate(L[i[0].dataIndex].entryTime)}`, label: i => fmt$(i.raw) } } } }
-    });
-    const last = L.slice(-30);
-    const dm = new Map(); for (const t of L) dm.set(t._.date, (dm.get(t._.date) || 0) + t._.pnl);
-    const days = [...dm.entries()].slice(-30);
-    mkChart('c-daily', {
-      type: 'bar', data: { labels: days.map(d => d[0]), datasets: [{ data: days.map(d => d[1]), backgroundColor: days.map(d => d[1] >= 0 ? T('pos') : T('neg')), borderRadius: 2 }] },
-      options: { scales: { x: { display: false }, y: { ticks: { callback: v => fmt$(v) } } }, plugins: { tooltip: { callbacks: { title: i => fmtDay(i[0].label), label: i => fmtS$(i.raw) } } } }
     });
   }
 };
@@ -195,6 +203,11 @@ function tradeTable(list, compact, showBook) {
 const TF = { q: '', pb: '', setup: '', dir: '', res: '', inst: '', sort: 'date', desc: true };
 VIEWS.trades = {
   html() {
+    const cal = S.sub.tv === 'cal';
+    const head = `<div class="tabs">${[['list', 'List'], ['cal', 'Calendar']].map(([k, l]) => `<button class="tab ${(k === 'cal') === cal ? 'on' : ''}" data-sub="tv:${k}">${l}</button>`).join('')}</div>`;
+    return head + (cal ? calendarHTML() : this.list());
+  },
+  list() {
     let L = scoped();
     const insts = [...new Set(L.map(t => t.instrument))];
     if (TF.setup) L = L.filter(t => t.setup === TF.setup);
@@ -232,27 +245,29 @@ VIEWS.analytics = {
     const L = closedScoped();
     const head = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-sub="an:${k}">${l}</button>`).join('')}</div>`;
     if (!L.length) return head + noData();
-    if (tab !== 'overview' && !strategyGate().open) return head + strategyLock();
     return head + ANA[tab].html(L);
   },
-  after() { const L = closedScoped(); const tab = S.sub.an || 'overview'; if (tab !== 'overview' && !strategyGate().open) return; if (L.length) { const a = ANA[tab]; a.after && a.after(L); } }
+  after() { const L = closedScoped(); const tab = S.sub.an || 'overview'; if (L.length) { const a = ANA[tab]; a.after && a.after(L); } }
 };
 const ANA = {};
+function statTable(L) {
+  const cols = [['All', L], ['Long', L.filter(t => t.dir !== 'short')], ['Short', L.filter(t => t.dir === 'short')]].map(([k, l]) => [k, metrics(l)]);
+  const rows = [
+    ['Performance'], ['Net P&L', m => fmtS$(m.net, 2), m => m.net], ['Total R', m => fmtR(m.totalR), m => m.totalR], ['Gross profit', m => fmt$(m.gw, 2)], ['Gross loss', m => fmt$(-m.gl, 2)], ['Commissions & fees', m => fmt$(m.fees, 2)],
+    ['Profit factor', m => m.pf === Infinity ? '∞' : f2(m.pf)], ['Expectancy (R)', m => fmtR(m.expR), m => m.expR], ['Expectancy ($)', m => fmtS$(m.exp, 2), m => m.exp],
+    ['Win / loss'], ['Number of trades', m => m.n], ['Winners', m => m.wins], ['Losers', m => m.losses], ['Break-even', m => m.be], ['Win rate (excl. BE)', m => pct(m.wr)],
+    ['Average winner', m => fmt$(m.avgW, 2) + ' · ' + fmtR(m.avgWR)], ['Average loser', m => fmt$(m.avgL, 2) + ' · ' + fmtR(m.avgLR)], ['Payoff ratio', m => f2(m.payoff)],
+    ['Largest winner', m => fmt$(m.bigW, 2)], ['Largest loser', m => fmt$(m.bigL, 2)], ['Max consecutive winners', m => m.mcw], ['Max consecutive losers', m => m.mcl],
+    ['Risk'], ['Max drawdown ($)', m => fmt$(m.mdd, 2)], ['Max drawdown (R)', m => fmtR(m.rdd)], ['Sharpe (daily, annualised)', m => f2(m.sharpe)], ['Avg planned R:R', m => f2(m.planR)],
+    ['Execution'], ['Avg MFE', m => fmtR(m.mfe)], ['Avg MAE', m => m.mae == null ? '—' : '−' + m.mae.toFixed(2) + 'R'], ['Exit efficiency', m => pct(m.eff, 0)], ['Avg hold — winners', m => fmtDur(m.holdW)], ['Avg hold — losers', m => fmtDur(m.holdL)],
+    ['Discipline score', m => pct(m.disc, 0)], ['Contracts traded', m => m.contracts],
+    ['Days'], ['Trading days', m => m.days], ['Green days', m => m.greenDays], ['Avg daily P&L', m => fmtS$(m.avgDay, 2), m => m.avgDay], ['Best day', m => fmt$(m.bestDay, 2)], ['Worst day', m => fmt$(m.worstDay, 2)],
+  ];
+  return `<div class="tbl-wrap"><table><thead><tr><th>Metric</th>${cols.map(c => `<th class="r">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => r.length === 1 ? `<tr><td colspan="4" style="padding-top:16px"><span class="lbl">${r[0]}</span></td></tr>` : `<tr><td>${r[0]}</td>${cols.map(([, m]) => `<td class="r num ${r[2] ? cls(r[2](m)) : ''}">${r[1](m)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
 ANA.overview = {
   html(L) {
-    const cols = [['All', L], ['Long', L.filter(t => t.dir !== 'short')], ['Short', L.filter(t => t.dir === 'short')]].map(([k, l]) => [k, metrics(l)]);
-    const rows = [
-      ['Performance'], ['Net P&L', m => fmtS$(m.net, 2), m => m.net], ['Total R', m => fmtR(m.totalR), m => m.totalR], ['Gross profit', m => fmt$(m.gw, 2)], ['Gross loss', m => fmt$(-m.gl, 2)], ['Commissions & fees', m => fmt$(m.fees, 2)],
-      ['Profit factor', m => m.pf === Infinity ? '∞' : f2(m.pf)], ['Expectancy (R)', m => fmtR(m.expR), m => m.expR], ['Expectancy ($)', m => fmtS$(m.exp, 2), m => m.exp],
-      ['Win / loss'], ['Number of trades', m => m.n], ['Winners', m => m.wins], ['Losers', m => m.losses], ['Break-even', m => m.be], ['Win rate (excl. BE)', m => pct(m.wr)],
-      ['Average winner', m => fmt$(m.avgW, 2) + ' · ' + fmtR(m.avgWR)], ['Average loser', m => fmt$(m.avgL, 2) + ' · ' + fmtR(m.avgLR)], ['Payoff ratio', m => f2(m.payoff)],
-      ['Largest winner', m => fmt$(m.bigW, 2)], ['Largest loser', m => fmt$(m.bigL, 2)], ['Max consecutive winners', m => m.mcw], ['Max consecutive losers', m => m.mcl],
-      ['Risk'], ['Max drawdown ($)', m => fmt$(m.mdd, 2)], ['Max drawdown (R)', m => fmtR(m.rdd)], ['Sharpe (daily, annualised)', m => f2(m.sharpe)], ['Avg planned R:R', m => f2(m.planR)],
-      ['Execution'], ['Avg MFE', m => fmtR(m.mfe)], ['Avg MAE', m => m.mae == null ? '—' : '−' + m.mae.toFixed(2) + 'R'], ['Exit efficiency', m => pct(m.eff, 0)], ['Avg hold — winners', m => fmtDur(m.holdW)], ['Avg hold — losers', m => fmtDur(m.holdL)],
-      ['Discipline score', m => pct(m.disc, 0)], ['Contracts traded', m => m.contracts],
-      ['Days'], ['Trading days', m => m.days], ['Green days', m => m.greenDays], ['Avg daily P&L', m => fmtS$(m.avgDay, 2), m => m.avgDay], ['Best day', m => fmt$(m.bestDay, 2)], ['Worst day', m => fmt$(m.worstDay, 2)],
-    ];
-    const tbl = `<div class="tbl-wrap"><table><thead><tr><th>Metric</th>${cols.map(c => `<th class="r">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => r.length === 1 ? `<tr><td colspan="4" style="padding-top:16px"><span class="lbl">${r[0]}</span></td></tr>` : `<tr><td>${r[0]}</td>${cols.map(([, m]) => `<td class="r num ${r[2] ? cls(r[2](m)) : ''}">${r[1](m)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const tbl = statTable(L);
     return `<div class="grid g32"><div class="panel"><h2>All statistics</h2>${tbl}</div>
       <div class="stack" style="gap:16px">
         <div class="panel"><h2>R-multiple distribution</h2><div class="chart"><canvas id="c-rdist"></canvas></div></div>
@@ -384,7 +399,6 @@ function rorRun() {
 /* ---------- Edge Finder ---------- */
 VIEWS.edge = {
   html() {
-    if (!strategyGate().open) return strategyLock();
     const L = closedScoped(); if (!L.length) return noData();
     const D = dims(); const minN = S.sub.minN ?? 3;
     const all = [];
@@ -493,7 +507,6 @@ function simStats(rows) {
 }
 VIEWS.simulator = {
   html() {
-    if (!strategyGate().open) return strategyLock();
     const L = closedScoped(); if (!L.length) return noData();
     const D = dims(); const dim = D.find(d => d.id === SIM.dim) || D[0];
     const keys = dimOrder(dim, [...groupBy(L, dim.fn).keys()]);
@@ -522,7 +535,6 @@ VIEWS.simulator = {
       </div></div>`;
   },
   after() {
-    if (!strategyGate().open) return;
     const L = closedScoped(); if (!L.length) return; const T = tok();
     const sim = simulate(L, SIM); const idx = new Map(sim.map(x => [x.t, x]));
     let a = 0, s = 0; const A = [], B = [];
@@ -532,37 +544,35 @@ VIEWS.simulator = {
 };
 
 /* ---------- Calendar ---------- */
-VIEWS.calendar = {
-  html() {
-    const now = new Date(); const ym = S.sub.cal || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-    const [y, mo] = ym.split('-').map(Number);
-    const L = scoped({ noRange: true }).filter(t => t._.closed && t._.date.startsWith(ym));
-    const byDay = groupBy(L, t => t._.date);
-    const first = new Date(y, mo - 1, 1); const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
-    const mm = metrics(L);
-    let cells = ''; const today = ymd(now);
-    const lastDay = new Date(y, mo, 0);
-    for (let w = 0; w < 6; w++) {
-      const ws = new Date(start); ws.setDate(start.getDate() + w * 7); if (ws > lastDay) break;
-      let wk = 0, wn = 0, any = false;
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(start); d.setDate(start.getDate() + w * 7 + i); const k = ymd(d); const ts = byDay.get(k) || []; const p = sum(ts.map(t => t._.pnl));
-        if (d.getMonth() === mo - 1) any = true;
-        wk += p; wn += ts.length; const j = S.journal[k];
-        cells += `<div class="day ${d.getMonth() !== mo - 1 ? 'out' : ''} ${k === today ? 'today' : ''} ${ts.length ? (p >= 0 ? 'w' : 'l') : ''}" data-day="${k}"><div class="dn"><span>${d.getDate()}</span>${j && dayHas(j) ? '<span title="Journal entry">✎</span>' : ''}</div>${ts.length ? `<div class="p ${cls(p)}">${fmtS$(p)}</div><div class="c">${ts.length} trade${ts.length > 1 ? 's' : ''} · ${fmtR(sum(ts.map(t => t._.r).filter(isNum)))}</div>` : ''}</div>`;
-      }
-      cells += `<div class="wk"><span class="lbl">Week ${w + 1}</span><span class="p ${cls(wk)}">${wn ? fmtS$(wk) : '—'}</span><span class="faint" style="font-size:11px">${wn} trades</span></div>`;
+function calendarHTML() {
+  const now = new Date(); const ym = S.sub.cal || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const [y, mo] = ym.split('-').map(Number);
+  const L = scoped({ noRange: true }).filter(t => t._.closed && t._.date.startsWith(ym));
+  const byDay = groupBy(L, t => t._.date);
+  const first = new Date(y, mo - 1, 1); const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  const mm = metrics(L);
+  let cells = ''; const today = ymd(now);
+  const lastDay = new Date(y, mo, 0);
+  for (let w = 0; w < 6; w++) {
+    const ws = new Date(start); ws.setDate(start.getDate() + w * 7); if (ws > lastDay) break;
+    let wk = 0, wn = 0, any = false;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + w * 7 + i); const k = ymd(d); const ts = byDay.get(k) || []; const p = sum(ts.map(t => t._.pnl));
+      if (d.getMonth() === mo - 1) any = true;
+      wk += p; wn += ts.length; const j = S.journal[k];
+      cells += `<div class="day ${d.getMonth() !== mo - 1 ? 'out' : ''} ${k === today ? 'today' : ''} ${ts.length ? (p >= 0 ? 'w' : 'l') : ''}" data-day="${k}"><div class="dn"><span>${d.getDate()}</span>${j && dayHas(j) ? '<span title="Journal entry">✎</span>' : ''}</div>${ts.length ? `<div class="p ${cls(p)}">${fmtS$(p)}</div><div class="c">${ts.length} trade${ts.length > 1 ? 's' : ''} · ${fmtR(sum(ts.map(t => t._.r).filter(isNum)))}</div>` : ''}</div>`;
     }
-    const prev = new Date(y, mo - 2, 1), next = new Date(y, mo, 1);
-    return `<div class="panel"><div class="row between" style="margin-bottom:14px">
-        <div class="row"><button class="btn sm" data-cal="${prev.getFullYear()}-${pad(prev.getMonth() + 1)}">‹</button><b style="font-size:17px;min-width:150px;text-align:center">${MON[mo - 1]} ${y}</b><button class="btn sm" data-cal="${next.getFullYear()}-${pad(next.getMonth() + 1)}">›</button></div>
-        <div class="row muted" style="gap:16px"><span>Month <b class="num ${cls(mm.net)}">${fmtS$(mm.net)}</b></span><span><b class="num">${mm.n}</b> trades</span><span>Win <b class="num">${pct(mm.wr, 0)}</b></span><span>Green days <b class="num">${mm.greenDays}/${mm.days}</b></span></div></div>
-      <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="h">${d}</div>`).join('')}<div class="h wkh">Week</div>${cells}</div>
-      <p class="hint" style="margin-top:10px">Click a day to open its journal entry and trades.</p></div>`;
+    cells += `<div class="wk"><span class="lbl">Week ${w + 1}</span><span class="p ${cls(wk)}">${wn ? fmtS$(wk) : '—'}</span><span class="faint" style="font-size:11px">${wn} trades</span></div>`;
   }
-};
+  const prev = new Date(y, mo - 2, 1), next = new Date(y, mo, 1);
+  return `<div class="panel"><div class="row between" style="margin-bottom:14px">
+      <div class="row"><button class="btn sm" data-cal="${prev.getFullYear()}-${pad(prev.getMonth() + 1)}">‹</button><b style="font-size:17px;min-width:150px;text-align:center">${MON[mo - 1]} ${y}</b><button class="btn sm" data-cal="${next.getFullYear()}-${pad(next.getMonth() + 1)}">›</button></div>
+      <div class="row muted" style="gap:16px"><span>Month <b class="num ${cls(mm.net)}">${fmtS$(mm.net)}</b></span><span><b class="num">${mm.n}</b> trades</span><span>Win <b class="num">${pct(mm.wr, 0)}</b></span><span>Green days <b class="num">${mm.greenDays}/${mm.days}</b></span></div></div>
+    <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="h">${d}</div>`).join('')}<div class="h wkh">Week</div>${cells}</div>
+    <p class="hint" style="margin-top:10px">Click a day to open its plan, trades and review.</p></div>`;
+}
 
-/* ---------- Daily journal ---------- */
+/* ---------- Day fields shared by Today and the calendar ---------- */
 const dayHas = j => !!j && !!(j.plan || j.review || j.right || j.better || (j.shots || []).length || (j.levels && Object.values(j.levels).some(Boolean)) || (j.gex || []).some(g => String(g.price ?? '').trim()));
 const DAY_LEVELS = [
   ['upF', 'Final upside target', 'up'], ['up2', 'Upside target 2', 'up'], ['up1', 'Upside target 1', 'up'],
@@ -573,46 +583,6 @@ function levelLadder(j) {
   const L = j.levels || {};
   return `<div class="ladder" role="group" aria-label="Key levels">${DAY_LEVELS.map(([k, l, c]) => `<label class="lv ${c}" for="lv-${k}"><span>${l}</span><input class="inp num" id="lv-${k}" data-jl="${k}" inputmode="decimal" autocomplete="off" value="${esc(L[k] || '')}" placeholder="—"></label>`).join('')}</div>`;
 }
-VIEWS.diary = {
-  html() {
-    const today = ymd(new Date());
-    const date = S.sub.jd || today;
-    const tradeDays = new Set(scoped({ noRange: true }).map(t => t._.date));
-    const keys = [...new Set([...Object.keys(S.journal), ...tradeDays, today, date])].sort().reverse();
-    const j = S.journal[date] || {};
-    const ts = scoped({ noRange: true }).filter(t => t._.date === date);
-    const m = metrics(ts);
-    const moods = ['Calm', 'Focused', 'Tired', 'Anxious', 'Frustrated', 'Overconfident'];
-    return `<div class="jl">
-      <div class="panel" style="padding:10px"><div class="row" style="padding:4px 4px 10px"><input class="inp" type="date" id="jd-pick" value="${date}" style="flex:1"></div>
-        <div class="jlist">${keys.slice(0, 120).map(k => { const dts = scoped({ noRange: true }).filter(t => t._.date === k && t._.closed); const p = sum(dts.map(t => t._.pnl)); const has = S.journal[k] && dayHas(S.journal[k]); return `<button class="jitem ${k === date ? 'on' : ''}" data-jd="${k}"><span>${fmtDay(k)}<br><small>${has ? 'Journal written' : 'No entry'}${dts.length ? ' · ' + dts.length + ' trades' : ''}</small></span><b class="num ${cls(p)}" style="font-size:12.5px">${dts.length ? fmtS$(p) : ''}</b></button>`; }).join('')}</div></div>
-      <div class="stack" style="gap:16px">
-        ${typeof psyDiaryBanner === 'function' ? psyDiaryBanner(date) : ''}
-        <div class="panel stack">
-          <div class="row between"><h2 style="margin:0">${fmtDay(date)}, ${date.slice(0, 4)}</h2><span class="hint" id="jsaved">${S.journal[date] ? 'Saved' : 'Not written yet'}</span></div>
-          <div class="pm">
-            <div class="stack" style="gap:10px;min-width:0">
-              <div class="f"><label>Pre-market plan</label><textarea class="inp" data-j="plan" rows="6" placeholder="Bias, invalidation, max trades, risk, A+ only">${esc(j.plan || '')}</textarea></div>
-              <div class="f"><label>Pre-market screenshots</label>
-                <div class="shots" id="dayshots">${(j.shots || []).map((sh, i) => mediaThumb(sh, i, true, 'day')).join('')}
-                  <label class="drop" for="day-shot-in" id="daydrop"><span><b>Add your pre-market charts</b><br>Click, drag files here, or paste a screenshot</span><input type="file" id="day-shot-in" accept="image/*,video/*,.mp4,.mov,.webm,.m4v,.mkv" multiple hidden></label></div>
-                <div class="hint" id="dayshot-status"></div></div>
-            </div>
-            <div class="f"><label>Key levels</label>${levelLadder(j)}</div>
-          </div>
-          ${typeof gexSection === 'function' ? gexSection(j) : ''}
-          <div class="f"><label>Post-session review</label><textarea class="inp" data-j="review" placeholder="What happened, what you did well, where you deviated">${esc(j.review || '')}</textarea></div>
-          <div class="grid g2">
-            <div class="f"><label>What I did well this session</label><textarea class="inp" data-j="right" placeholder="Rules followed, good reads, patience, clean execution">${esc(j.right || '')}</textarea></div>
-            <div class="f"><label>What I could have done better</label><textarea class="inp" data-j="better" placeholder="Deviations, hesitation, early exits, what to change">${esc(j.better || '')}</textarea></div>
-          </div>
-          <div class="f"><label>Lesson / rule for tomorrow</label><textarea class="inp" data-j="lesson" style="min-height:56px">${esc(j.lesson || '')}</textarea></div>
-        </div>
-        <div class="panel"><h2>Trades this day <small>${ts.length ? `${fmtS$(m.net)} · ${fmtR(m.totalR)}` : ''}</small></h2>${ts.length ? tradeTable(ts, true) : '<p class="muted">No trades logged for this day.</p>'}</div>
-      </div></div>`;
-  }
-};
-
 /* ---------- Accounts ---------- */
 VIEWS.accounts = {
   html() {
@@ -660,13 +630,16 @@ VIEWS.config = {
         <div class="ed-list">${s.missReasons.map((x, n) => `<div class="ed-row"><input class="inp" data-missr="${n}" value="${esc(x)}"><button class="btn sm ghost" data-delmissr="${n}">Remove</button></div>`).join('')}</div>
         <div class="row"><input class="inp" id="new-missr" placeholder="New reason" style="flex:1"><button class="btn sm" data-act="add-missr">Add</button></div></div>
     </div>
-    <div class="panel stack"><h2>Custom statistics <small>tags you attach to each trade; every one becomes a breakdown in Edge Finder</small></h2>
+    <div class="panel stack"><h2>Custom statistics <small>tags you attach to each trade; every one becomes a breakdown on the Edge page</small></h2>
       <div class="grid g3">${s.stats.map((st, n) => `<div class="panel" style="background:var(--panel2)"><div class="ed-row" style="margin-bottom:10px"><input class="inp" data-statname="${n}" value="${esc(st.name)}" style="font-weight:700"><button class="btn sm ghost" data-delstat="${n}">Delete</button></div>
         <div class="chips" style="margin-bottom:10px">${st.values.map((v, k) => `<span class="chip on">${esc(v)}<button class="x" style="border:0;background:none;color:inherit;cursor:pointer" data-delval="${n}:${k}" aria-label="Remove ${esc(v)}">×</button></span>`).join('')}</div>
         <div class="row"><input class="inp" data-newval="${n}" placeholder="Add value" style="flex:1"><button class="btn sm" data-addval="${n}">Add</button></div></div>`).join('')}
         <div class="panel" style="background:var(--panel2);display:flex;flex-direction:column;gap:8px;justify-content:center"><span class="lbl">New statistic</span><input class="inp" id="new-stat" placeholder="e.g. Market regime"><button class="btn sm" data-act="add-stat">Create</button></div></div></div>
+    ${typeof psySettingsPanel === 'function' ? psySettingsPanel() : ''}
+    ${typeof aiSettingsPanel === 'function' ? aiSettingsPanel() : ''}
     <div class="panel stack"><h2>Trade form</h2>
-      <label class="row" style="gap:10px"><input type="checkbox" id="cfg-comments" ${S.settings.showComments ? 'checked' : ''}> <span>Show the Edgewonk-style +/− comments and the Tiltmeter <span class="hint">(off by default; playbook compliance and the psychology module replace them)</span></span></label></div>
+      <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="cfg-moretags" ${S.settings.showMoreTags ? 'checked' : ''}> <span>Show "More tags" (mistakes, emotional state, value relationship, setup quality, the 2R study and your other custom statistics) <span class="hint">(off by default; tags already on your trades are kept either way)</span></span></label>
+      <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="cfg-comments" ${S.settings.showComments ? 'checked' : ''}> <span>Show the Edgewonk-style +/− comments and the Tiltmeter <span class="hint">(off by default; playbook compliance and the psychology module replace them)</span></span></label></div>
     ${S.settings.showComments ? `<div class="panel stack"><h2>Comments <small>rated + or −; they feed the Tiltmeter and discipline score</small></h2>
       <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:8px"><span class="lbl">${CAT[c]}</span>${s.comments[c].map((x, n) => `<div class="ed-row"><button class="ratebtn ${x.r > 0 ? 'p' : 'n'}" data-rate="${c}:${n}" aria-label="Toggle rating">${x.r > 0 ? '+' : '−'}</button><input class="inp" data-cmt="${c}:${n}" value="${esc(x.t)}"><button class="btn sm ghost" data-delcmt="${c}:${n}" aria-label="Remove">×</button></div>`).join('')}
         <div class="ed-row"><input class="inp" data-newcmt="${c}" placeholder="New comment"><button class="btn sm" data-addcmt="${c}">Add</button></div></div>`).join('')}</div></div>` : ''}
@@ -738,7 +711,7 @@ VIEWS.review = {
     const counts = { bt: scoped({ book: 'bt' }).length, missed: scoped({ book: 'missed' }).length };
     const head = `<div class="row between"><div class="tabs" style="border:0">${[['all', `All (${counts.bt + counts.missed})`], ['bt', `Backtest (${counts.bt})`], ['missed', `Missed (${counts.missed})`]].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-sub="rv:${k}">${l}</button>`).join('')}</div>
       <div class="row"><button class="btn sm" data-act="import-csv" data-book="${tab === 'missed' ? 'missed' : 'bt'}">Import CSV</button><button class="btn sm" data-act="new-missed">${icon('plus')}Log missed trade</button><button class="btn sm pri" data-act="new-bt">${icon('plus')}Log backtest trade</button></div></div>`;
-    if (!L.length) return head + `<div class="panel empty"><p><b>Nothing logged here yet.</b></p><p class="hint" style="max-width:520px;margin:6px auto 0">Log <b>backtest</b> trades from replay or chart study, and <b>missed</b> trades you saw but didn't take. They stay out of your real stats and get compared against your executed trades under Executed vs backtest.</p></div>`;
+    if (!L.length) return head + `<div class="panel empty"><p><b>Nothing logged here yet.</b></p><p class="hint" style="max-width:520px;margin:6px auto 0">Log <b>backtest</b> trades from replay or chart study, and <b>missed</b> trades you saw but didn't take. They stay out of your real stats and show what you left on the table.</p></div>`;
     return head + `
       <div class="kpis">
         ${kpi('Trades', m.n, tab === 'all' ? `${C.filter(t => bookOf(t) === 'bt').length} backtest · ${C.filter(t => bookOf(t) === 'missed').length} missed` : '')}

@@ -318,6 +318,27 @@ details.fsec[open]>summary{margin-bottom:2px}
 .panel.phase-on{border-color:var(--accent)}
 @media (max-width:560px){.tagrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style>
+/* edge + reviews */
+.edge td{border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.edge tr.few td{color:var(--muted)}.edge tr.few .bar i{opacity:.35}.edge tr.few td.pos,.edge tr.few td.neg{color:var(--muted)}
+.edge tr.on td{background:var(--accent-soft)}.edge th{position:static}
+.edge .bar{min-width:90px;overflow:visible;background:none}.edge .bar.mid::after{background:var(--muted)}
+.gexrow{grid-template-columns:170px 120px minmax(0,1fr) auto}
+.tbars{display:flex;gap:3px;height:130px}
+.tbars button{all:unset;cursor:pointer;flex:1 1 0;max-width:42px;position:relative;border-radius:4px}
+.tbars button::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line2)}
+.tbars button:hover{background:var(--panel2)}.tbars button:focus-visible{outline:2px solid var(--accent)}
+.tbars i{position:absolute;left:14%;right:14%;bottom:50%;background:var(--pos);border-radius:2px 2px 0 0}
+.tbars i.n{bottom:auto;top:50%;background:var(--neg);border-radius:0 0 2px 2px}
+.rvw h3{margin:0;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.02em;max-width:26ch;text-wrap:balance}
+.rvw p,.rvl,.rvtag p{font-size:14.5px;line-height:1.55}
+.rvfocus{display:flex;flex-direction:column;gap:5px;padding:16px 18px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent)}
+.rvfocus b{font-size:18px;line-height:1.35;max-width:60ch}.rvfocus>span:last-child{color:var(--muted);max-width:80ch}
+.rvl{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:14px}
+.rvref{background:var(--panel)}.rvtag{padding:12px 0;border-top:1px solid var(--line);max-width:90ch}.rvtag:first-of-type{border-top:0;padding-top:0}
+@media (max-width:1100px){.gexrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 
 <div class="app">
   <aside class="side" id="side"></aside>
@@ -339,5 +360,7 @@ details.fsec[open]>summary{margin-bottom:2px}
 <script src="gex.js"></script>
 <script src="recap.js"></script>
 <script src="psych.js"></script>
+<script src="edge.js"></script>
+<script src="reviews.js"></script>
 <script src="importmw.js"></script>
 <script src="forms.js"></script>

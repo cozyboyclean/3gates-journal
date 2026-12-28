@@ -1,3 +1,5 @@
+> **1.18.0:** Live session, Mind dashboard and Mental playbook were merged into Today, Dashboard, Reviews and Settings. The trade form asks 3 questions instead of 8. See CLAUDE.md for what changed; the rest of this document describes the original design.
+
 # Psychology & Peak Performance module (v1.9.0)
 
 A complementary module for the 3 Gates Trade Journal. It reuses what the journal already captures and adds only what was missing. All code is in `app/psych.js`; hooks in `core.js` (settings merge), `forms.js` (trade form section, drawer) and `views.js` (daily journal banner).

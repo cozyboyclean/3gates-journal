@@ -43,7 +43,7 @@ function drawForm() {
     <div class="mbody">
       <div class="preview" id="fprev"></div>
       <div class="row between"><div class="f"><label>Logged as</label><div class="seg">${Object.entries(BOOKS).map(([k, l]) => `<button class="${bookOf(F) === k ? 'on' : ''}" data-book="${k}">${l}</button>`).join('')}</div></div>
-        <span class="hint" style="max-width:420px">${bookOf(F) === 'live' ? 'A trade you actually took. Counts in all your stats.' : bookOf(F) === 'bt' ? 'A trade from backtesting or replay. Kept out of your real stats and compared under Executed vs backtest.' : "A valid setup you saw but didn't take. Kept out of your real stats; shows what you left on the table."}</span></div>
+        <span class="hint" style="max-width:420px">${bookOf(F) === 'live' ? 'A trade you actually took. Counts in all your stats.' : bookOf(F) === 'bt' ? 'A trade from backtesting or replay. Kept out of your real stats.' : "A valid setup you saw but didn't take. Kept out of your real stats; shows what you left on the table."}</span></div>
       ${bookOf(F) === 'missed' ? `<div class="stack" style="gap:6px"><span class="lbl">Why you missed it</span><div class="chips">${[...new Set([...S.settings.missReasons, F.missReason].filter(Boolean))].map(r => `<button class="chip cn ${F.missReason === r ? 'on' : ''}" data-miss="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>` : ''}
       <div class="sec-t">Trade</div>
       <div class="fgrid">
@@ -53,8 +53,6 @@ function drawForm() {
         ${inp('fees', 'Commission & fees')}
         ${inp('stop', 'Initial stop')}${inp('target', 'Planned target')}${inp('mfe', 'Best price reached (MFE)')}${inp('mae', 'Worst price reached (MAE)')}
       </div>
-      ${pbFormSection()}
-      ${typeof psyFormSection === 'function' ? psyFormSection() : ''}
       <div class="sec-t">Entries</div>
       <div class="stack" style="gap:8px" id="entries">${F.entries.map((e, i) => `<div class="exitrow">
         <div class="f"><label for="en-${i}-price">Entry price</label><input class="inp num" id="en-${i}-price" type="number" step="any" data-en="${i}:price" value="${esc(e.price ?? '')}"></div>
@@ -69,15 +67,17 @@ function drawForm() {
         <div class="f"><label>Exit time</label><input class="inp" type="datetime-local" data-ex="${i}:time" value="${esc(e.time ?? '')}"></div>
         <button class="btn sm ghost" data-delexit="${i}" ${F.exits.length < 2 ? 'disabled' : ''}>Remove</button></div>`).join('')}
         <div><button class="btn sm" data-act="add-exit">${icon('plus')}Add partial exit</button> <span class="hint">Leave exit price empty to log an open trade.</span></div></div>
-      <details class="fsec" data-fsec="tags" ${fsecOpen('tags') ? 'open' : ''}><summary>More tags <span class="faint">(optional)</span></summary>
-      <div class="grid g3" style="margin-top:12px">${s.stats.map(st => `<div class="stack" style="gap:6px"><span class="lbl">${esc(st.name)}</span><div class="chips">${[...new Set([...st.values, ...(F.stats[st.id] || [])])].map(v => `<button class="chip ${(F.stats[st.id] || []).includes(v) ? 'on' : ''}" data-stat="${esc(st.id)}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`).join('')}</div></details>
-      ${S.settings.showComments ? `<div class="sec-t">Comments</div>
-      <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:6px"><span class="lbl">${CAT[c]}</span><div class="chips">${s.comments[c].map(x => `<button class="chip ${x.r > 0 ? 'cp' : 'cn'} ${(F.comments[c] || []).some(y => y.t === x.t) ? 'on' : ''}" data-cmtpick="${c}" data-val="${esc(x.t)}">${x.r > 0 ? '+ ' : '− '}${esc(x.t)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
-      <div class="sec-t">Notes, screenshots & clips</div>
-      <textarea class="inp" data-f="notes" placeholder="What did you see? Why did you take it? What would you do differently?">${esc(F.notes || '')}</textarea>
+      <div class="sec-t">Screenshots, clips & what they show</div>
       <div class="shots" id="shots">${F.shots.map((sh, i) => mediaThumb(sh, i, true)).join('')}
         <label class="drop" for="shot-in" id="dropzone"><span><b>Add screenshots or clips</b><br>Click, drag files here, or paste a screenshot</span><input type="file" id="shot-in" accept="image/*,video/*,.mp4,.mov,.webm,.m4v,.mkv" multiple hidden></label></div>
       <div class="hint" id="shot-status"></div>
+      <textarea class="inp" data-f="notes" placeholder="What is the chart showing? Why this level, what printed, and what you would do again or differently.">${esc(F.notes || '')}</textarea>
+      ${pbFormSection()}
+      ${typeof psyFormSection === 'function' ? psyFormSection() : ''}
+      ${S.settings.showMoreTags ? `<details class="fsec" data-fsec="tags" ${fsecOpen('tags') ? 'open' : ''}><summary>More tags <span class="faint">(optional)</span></summary>
+      <div class="grid g3" style="margin-top:12px">${s.stats.map(st => `<div class="stack" style="gap:6px"><span class="lbl">${esc(st.name)}</span><div class="chips">${[...new Set([...st.values, ...(F.stats[st.id] || [])])].map(v => `<button class="chip ${(F.stats[st.id] || []).includes(v) ? 'on' : ''}" data-stat="${esc(st.id)}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`).join('')}</div></details>` : ''}
+      ${S.settings.showComments ? `<div class="sec-t">Comments</div>
+      <div class="cgrid">${CATS.map(c => `<div class="stack" style="gap:6px"><span class="lbl">${CAT[c]}</span><div class="chips">${s.comments[c].map(x => `<button class="chip ${x.r > 0 ? 'cp' : 'cn'} ${(F.comments[c] || []).some(y => y.t === x.t) ? 'on' : ''}" data-cmtpick="${c}" data-val="${esc(x.t)}">${x.r > 0 ? '+ ' : '− '}${esc(x.t)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
     </div>
     <div class="mfoot"><span class="hint" id="ferr"></span><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="save-trade">${isNew ? 'Save trade' : 'Save changes'}</button></div></div>
   </div>`);
@@ -187,7 +187,7 @@ async function addDayShots(files) {
     const obj = Object.assign({}, S.journal[date] || {}, { date }); obj.shots = [...(obj.shots || []), it];
     S.journal[date] = obj; saveDay(date, obj); n++;
   }
-  if (n && S.view === 'diary') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (n && S.view === 'today') { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
 
 function shrink(file, max, q) {
@@ -349,7 +349,7 @@ document.addEventListener('click', async e => {
     lb.onclick = ev => { if (ev.target === lb || ev.target.classList.contains('lb-close') || (d.kind !== 'video' && ev.target.tagName === 'IMG') || ev.target.classList.contains('lb-wrap')) lb.remove(); };
     document.body.appendChild(lb); return;
   }
-  if (d.nav) return goto(d.nav);
+  if (d.nav) { if (d.nav === 'today') { S.sub.jd = null; S.sub.pyOpenA = false; } return goto(d.nav); }
   if (d.trade) return openDetail(d.trade);
   if (d.sub) { const [k, v] = d.sub.split(':'); S.sub[k] = v; return render(); }
   if (d.pbset && F) { F.pb = Object.assign({}, F.pb, { [d.pbset]: d.val }); $$(`[data-pbset="${d.pbset}"]`).forEach(b => b.className = b.dataset.val === d.val ? 'on ' + d.val : ''); return updatePreview(); }
@@ -380,7 +380,7 @@ document.addEventListener('click', async e => {
   if (d.del) { $('#dact').innerHTML = `<div class="confirm">Delete this trade? <button class="btn sm danger" data-act="del-yes" data-id="${esc(d.del)}">Delete</button><button class="btn sm" data-act="close-drawer">Keep</button></div>`; return; }
   if (d.simex) { const i = SIM.ex.indexOf(d.simex); i >= 0 ? SIM.ex.splice(i, 1) : SIM.ex.push(d.simex); return render(); }
   if (d.cal) { S.sub.cal = d.cal; return render(); }
-  if (d.day) { S.sub.jd = d.day; return goto('diary'); }
+  if (d.day) { S.sub.jd = d.day; S.sub.pyOpenA = false; return goto('today'); }
   if (d.jd) { S.sub.jd = d.jd; return render(); }
   const s = S.settings;
   if (d.delinst != null) { s.instruments.splice(+d.delinst, 1); saveSettings(); return render(); }
@@ -399,7 +399,6 @@ document.addEventListener('click', async e => {
     case 'copybox': { const ta = $('#copybox'); try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (_) { ta.select(); toast('Selected — press Ctrl/Cmd+C'); } return; }
     case 'new-trade': return openTradeForm(null);
     case 'pb-add-loc': { const v = $('#pbnew-loc').value.trim(); if (v && !pbLib().loc.includes(v)) { pbLib().loc.push(v); saveSettings(); render(); } return; }
-    case 'unlock-strategy': S.sub.unlockStrategy = true; return render();
     case 'pb-del-no': S.sub.pbdel = null; return render();
     case 'pb-review-queue': TF.pb = 'unreviewed'; return goto('trades');
     case 'new-missed': return openTradeForm(null, 'missed');
@@ -463,7 +462,7 @@ function onField(e) {
   if (d.j) {
     const date = S.sub.jd || ymd(new Date()); const obj = Object.assign({}, S.journal[date] || {}, { [d.j]: el.value, date });
     S.journal[date] = obj; const sv = $('#jsaved'); if (sv) sv.textContent = 'Saving…';
-    clearTimeout(jTimer); jTimer = setTimeout(() => { saveDay(date, obj); const s2 = $('#jsaved'); if (s2) s2.textContent = 'Saved'; }, el.tagName === 'SELECT' ? 0 : 700);
+    clearTimeout(jTimer); jTimer = setTimeout(() => { saveDay(date, S.journal[date]); const s2 = $('#jsaved'); if (s2) s2.textContent = 'Saved'; }, el.tagName === 'SELECT' ? 0 : 700);
     return;
   }
   if (d.ror) { S.sub.ror[d.ror] = num(el.value) ?? 0; return rorRun(); }
@@ -514,6 +513,7 @@ document.addEventListener('change', async e => {
   if (d.setup != null) { const old = s.setups[+d.setup]; const v = el.value.trim(); if (!v) return; s.setups[+d.setup] = v; saveSettings(); S.trades.filter(t => t.setup === old).forEach(t => { t.setup = v; saveTrade(t); }); return; }
   if (d.statname != null) { s.stats[+d.statname].name = el.value.trim() || s.stats[+d.statname].name; return saveSettings(); }
   if (d.cmt) { const [c, n] = d.cmt.split(':'); const old = s.comments[c][+n].t; const v = el.value.trim(); if (!v) return; s.comments[c][+n].t = v; saveSettings(); S.trades.forEach(t => { const x = (t.comments?.[c] || []).find(y => y.t === old); if (x) { x.t = v; saveTrade(t); } }); return; }
+  if (el.id === 'cfg-moretags') { S.settings.showMoreTags = el.checked; saveSettings(); return render(); }
   if (el.id === 'cfg-comments') { S.settings.showComments = el.checked; saveSettings(); return render(); }
   if (el.id === 'cfg-cur') { s.currency = el.value || '$'; return saveSettings(); }
   if (el.id === 'cfg-be') { s.beR = Math.max(0, num(el.value) ?? 0.1); saveSettings(); S.trades.forEach(calc); return; }
@@ -543,7 +543,7 @@ new MutationObserver(() => render()).observe(document.documentElement, { attribu
 /* ---------- boot ---------- */
 (function boot() {
   const h = (location.hash || '').slice(1);
-  if (VIEWS[h]) S.view = h;
+  if (VIEWS[h] || MOVED[h]) S.view = h;
   render();
   connect();
 })();

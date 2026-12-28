@@ -319,6 +319,9 @@ details.fsec[open]>summary{margin-bottom:2px}
 @media (max-width:560px){.tagrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <style>
+/* clarity */
+.clar{max-width:420px}.clarpair{display:inline-flex;gap:4px;align-items:center}.clarpair .pill{padding:1px 7px;font-family:var(--mono)}
+.pill.clar-hi{color:var(--pos);background:var(--pos-soft);border-color:transparent}.pill.clar-mid{color:var(--muted)}.pill.clar-lo{color:var(--neg);background:var(--neg-soft);border-color:transparent}
 /* edge + reviews */
 .edge td{border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
 .edge tr.few td{color:var(--muted)}.edge tr.few .bar i{opacity:.35}.edge tr.few td.pos,.edge tr.few td.neg{color:var(--muted)}
@@ -357,6 +360,7 @@ details.fsec[open]>summary{margin-bottom:2px}
 <script src="core.js"></script>
 <script src="views.js"></script>
 <script src="playbook.js"></script>
+<script src="clarity.js"></script>
 <script src="gex.js"></script>
 <script src="recap.js"></script>
 <script src="psych.js"></script>

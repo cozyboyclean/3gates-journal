@@ -23,6 +23,8 @@ function edgeGroups() {
   const nm = (kind, id) => { const x = pbRef(kind, id); return x ? x.name + (x.status === 'deleted' ? ' (deleted)' : '') : null; };
   const order = edgeOrder();
   return [
+    { id: 'clarp', name: 'Clarity before the session', scale: 1, fn: t => clarLabel(clarPre(t)) },
+    { id: 'clart', name: 'Clarity on the trade', scale: 1, fn: t => clarLabel(clarLive(t)) },
     { id: 'state', name: 'Market state', read: 1, fn: t => PB_STATES[t.pb?.state] },
     { id: 'loc', name: 'Location', read: 1, fn: t => pbLocs(t.pb).map(locFamily) },
     { id: 'lvl', name: 'Exact level', fn: t => pbLocs(t.pb) },
@@ -40,6 +42,7 @@ function edgeGroups() {
 function edgeKeys(t, groups) { const s = new Set(); for (const g of groups) for (const v of [].concat(g.fn(t) ?? [])) if (v) s.add(g.id + '::' + v); return s; }
 function edgeStat(L) { const w = L.filter(t => t._.pnl > 0).length, rs = L.map(t => t._.r).filter(isNum), net = sum(L.map(t => t._.pnl)); return { n: L.length, w, wr: L.length ? w / L.length : null, net, usd: L.length ? net / L.length : null, r: avg(rs), nr: rs.length }; }
 const edgeLabel = k => k.split('::').slice(1).join('::');
+const edgeTitle = k => (k.startsWith('clarp::') ? 'Clarity before ' : k.startsWith('clart::') ? 'Clarity on trade ' : '') + edgeLabel(k);
 
 VIEWS.tagedge = {
   html() {
@@ -55,14 +58,15 @@ VIEWS.tagedge = {
     const head = l => `<thead><tr><th>${l}</th><th class="r">Trades</th><th class="r">Win</th><th></th><th class="r">Average</th></tr></thead>`;
     const locOn = sel.some(k => k.startsWith('loc::'));
     const cards = groups.filter(g => g.id !== 'lvl' || locOn).map(g => {
-      const R = sort([...agg.entries()].filter(([k]) => k.startsWith(g.id + '::')).map(([k, ts]) => [k, edgeStat(ts)]));
+      const R0 = [...agg.entries()].filter(([k]) => k.startsWith(g.id + '::')).map(([k, ts]) => [k, edgeStat(ts)]);
+      const R = g.scale ? R0.sort((a, b) => b[0].localeCompare(a[0])) : sort(R0); // a 1-5 scale reads top to bottom
       return R.length ? `<div class="panel"><h2>${esc(g.name)}</h2><table class="edge">${head('Tag')}<tbody>${R.map(([k, x]) => row(edgeLabel(k), x, `data-eg="${esc(k)}"`, sel.includes(k))).join('')}</tbody></table></div>` : '';
     }).filter(Boolean);
     const rk = [...agg.keys()].filter(k => groups.find(g => g.read && k.startsWith(g.id + '::'))); const pairs = [];
     rk.forEach((a, i) => rk.slice(i + 1).forEach(b => { if (a.split('::')[0] === b.split('::')[0]) return; const ts = agg.get(a).filter(t => keys.get(t.id).has(b)); if (ts.length >= EDGE_PAIR) pairs.push([a, b, edgeStat(ts)]); }));
     pairs.sort((a, b) => val(b[2]) - val(a[2])); const P = pairs.length > 10 ? [...pairs.slice(0, 7), ...pairs.slice(-3)] : pairs;
     const tagged = L.filter(t => pbHas(t)).length;
-    return `<div class="row between"><div><b style="font-size:17px">${sel.length ? esc(sel.map(edgeLabel).join(' + ')) : 'Every trade you took'}</b><div class="hint">${sel.length ? 'Click a tag again to drop it.' : 'Click tags to stack them and see how that kind of trade does.'}</div></div>
+    return `<div class="row between"><div><b style="font-size:17px">${sel.length ? esc(sel.map(edgeTitle).join(' + ')) : 'Every trade you took'}</b><div class="hint">${sel.length ? 'Click a tag again to drop it.' : 'Click tags to stack them and see how that kind of trade does.'}</div></div>
         <div class="row">${sel.length ? '<button class="btn sm" data-egclear="1">Clear</button>' : ''}<div class="seg"><button class="${m === 'usd' ? 'on' : ''}" data-sub="em:usd">Dollars</button><button class="${m === 'r' ? 'on' : ''}" data-sub="em:r">R</button></div></div></div>
       <div class="kpis">
         ${kpi('Trades', s.n, `${tagged} classified`)}

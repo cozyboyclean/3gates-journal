@@ -41,7 +41,17 @@ let fail = 0; const chk = (n, ok, i) => { if (!ok) fail++; console.log(`${ok ? '
   chk('three psychology questions', new Set(await pg.$$eval('[data-tpsy]', L => L.map(x => x.dataset.tpsy))).size === 3);
   chk('no level box, Gate 3 is order flow', !(await pg.$('[data-pb="level"]')) && /Gate 3 pass · order flow/i.test(await pg.textContent('.modal')) && !/aggression<|· aggression/i.test(await pg.innerHTML('.modal')));
   chk('evidence box shown without a clip', await pg.isVisible('[data-pb="evidence"]')); await shot('trade-form');
-  await pg.evaluate(() => { F.shots.push({ file: 'x.mp4', kind: 'video' }); drawForm(); }); chk('evidence box gone with a clip', !(await pg.$('[data-pb="evidence"]'))); await pg.evaluate(() => { F._added = []; F.shots = []; discardForm(); });
+  await pg.evaluate(() => { F.shots.push({ file: 'x.mp4', kind: 'video' }); drawForm(); }); chk('evidence box stays with a clip', !!(await pg.$('[data-pb="evidence"]'))); await pg.evaluate(() => { F._added = []; F.shots = []; discardForm(); });
+  // clarity
+  await pg.evaluate(() => { S.sub.pyOpenA = false; goto('today'); }); await pg.click('[data-dclar="4"]'); await shot('today-clarity');
+  await pg.evaluate(() => { openTradeForm(null); }); await pg.fill('#en-0-price', '100'); await pg.fill('[data-ex="0:price"]', '110'); await pg.click('[data-tclar="2"]'); chk('form shows both clarity ratings', /Mostly clear/.test(await pg.textContent('.modal')) && !!(await pg.$('[data-tclar="2"].on')) && !(await pg.$('[data-pbset="pre"]'))); await pg.locator('.pbbox').first().screenshot({ path: `${OUT}/playbook-box.png` });
+  await pg.click('[data-act="save-trade"]'); await pg.waitForTimeout(400);
+  const cl = await pg.evaluate(() => { const t = S.trades.find(t => t.clarity === 2), g = edgeGroups(), k = [...edgeKeys(t, g)].filter(x => x.startsWith('clar')); return { k, copied: Object.keys(cleanTrade(t)).filter(x => /clar/.test(x)), unrated: pbClassify(t).status }; });
+  chk('trade carries the day rating without a copy', cl.k.length === 2 && cl.k[0] === 'clarp::4 · Mostly clear' && cl.k[1] === 'clart::2 · Unclear' && cl.copied.length === 1 && cl.unrated === 'unreviewed', cl);
+  await pg.evaluate(() => patchDay(o => { o.clarity = 5; })); chk('changing the day changes its trades', await pg.evaluate(() => clarPre(S.trades.find(t => t.clarity === 2))) === 5);
+  chk('compliance no longer needs a written plan, an old No still counts', await pg.evaluate(() => { const t = clone(S.trades.find(t => pbClassify(t).status === 'compliant' || pbClassify(t).status === 'research')); calc(t); const s = pbClassify(t).status; delete t.pb.pre; const a = pbClassify(t).status; t.pb.pre = 'no'; return a === s && pbClassify(t).reasons.includes('Plan not written before entry'); }));
+  chk('review prompt includes clarity', await pg.evaluate(() => reviewPrompt(psyMondayOf(psyToday()), 'week', 0).text.includes('"clarityOnTrade":2')));
+  await pg.evaluate(() => { S.sub.tv = 'list'; goto('trades'); }); await shot('trades'); console.log('trades table overflow px', await pg.evaluate(() => { const w = $('#view .tbl-wrap'); return w.scrollWidth - w.clientWidth; }));
   // edge
   await pg.evaluate(() => goto('tagedge')); await shot('edge');
   const st = await pg.evaluate(() => { const el = $('[data-eg^="state::"]'); return { n: +el.cells[1].textContent, k: el.dataset.eg }; }); await pg.click(`[data-eg="${st.k}"]`);

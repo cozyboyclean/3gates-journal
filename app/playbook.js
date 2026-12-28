@@ -3,6 +3,7 @@
                   htf/trigs hold library item ids, locs hold location names (older trades may have a single
                   `trig` / `loc` instead of `trigs` / `locs`);
                   g1/g2/g3/pre are 'yes' | 'no' | 'unknown'.
+                  `pre` (plan written before entry) is no longer asked for (1.19.0): see app/clarity.js.
                   `level` is no longer asked for (1.18.1); text saved earlier shows in the trade details.
    Settings:      S.settings.playbook = { htf: [item], trig: [item], loc: [name], pairs: ['htfId|trigId'], deleted: { id: {code, name} } }
                   Deleting a (deprecated) item keeps a snapshot in `deleted` so trades tagged with it stay readable.
@@ -13,7 +14,7 @@
 const PB_STATUS = { approved: 'Approved', candidate: 'Research candidate', deprecated: 'Deprecated' };
 const PB_STATES = { balance: 'Balance', imbalance: 'Imbalance', transition: 'Transition', unknown: 'Unknown' };
 const PB_CLASS = {
-  compliant: ['Playbook', 'pb-ok', 'Every rule met and documented before entry'],
+  compliant: ['Playbook', 'pb-ok', 'Every rule met'],
   offplaybook: ['Off-playbook', 'pb-off', 'A rule was broken or missing'],
   research: ['Research', 'pb-res', 'Uses a setup or trigger that is still a research candidate'],
   undetermined: ['Undetermined', 'pb-und', 'Some answers are still Unknown'],
@@ -84,7 +85,7 @@ function pbClassify(t) {
   gate('g1', 'Gate 1 failed: market state', 'Gate 1');
   gate('g2', 'Gate 2 failed: location', 'Gate 2');
   gate('g3', 'Gate 3 failed: order flow did not support the thesis', 'Gate 3');
-  gate('pre', 'Plan not written before entry', 'Pre-entry evidence');
+  if (p.pre === 'no') reasons.push('Plan not written before entry'); // no longer asked (1.19.0); a No saved earlier still counts
   if (!isNum(t.stop)) reasons.push('No invalidation (stop)');
   if (!isNum(t.target) && !(p.objective || '').trim()) reasons.push('No objective / target');
   const status = reasons.length ? 'offplaybook' : research ? 'research' : unknown.length ? 'undetermined' : 'compliant';
@@ -136,16 +137,16 @@ function pbFormSection() {
         <div class="f span2"><label>Objective / target reference</label><input class="inp" data-pb="objective" value="${esc(p.objective || '')}" placeholder="e.g. prior-day POC 5838"></div>
         <div class="f span4"><label>Locations · where (Gate 2) <span class="faint" style="text-transform:none;letter-spacing:0">pick every reference the trade was framed on</span></label>${pbLocChips(pbLocs(p))}</div>
         <div class="f span4"><label>Order flow · when (Gate 3) <span class="faint" style="text-transform:none;letter-spacing:0">what the DOM or footprint gave you to act on</span></label>${pbTrigChips(pbTrigIds(p))}</div>
-        <div class="f span2"><label>Auction thesis (written before entry)</label><textarea class="inp" data-pb="thesis" rows="2" placeholder="Why the opportunity exists, before the trigger">${esc(p.thesis || '')}</textarea></div>
-        ${(F.shots || []).some(isVid) && !(p.evidence || '').trim() ? '<div class="f span2"><label>Order-flow evidence</label><p class="hint" style="margin:0">Your clip is the evidence. Nothing to type.</p></div>' : `<div class="f span2"><label>Order-flow evidence (what you saw)</label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Aggression, exhaustion, trapped traders, absorption, refreshes">${esc(p.evidence || '')}</textarea></div>`}
+        <div class="f span2"><label>Auction thesis</label><textarea class="inp" data-pb="thesis" rows="2" placeholder="Why the opportunity existed">${esc(p.thesis || '')}</textarea></div>
+        <div class="f span2"><label>Trigger evidence <span class="faint" style="text-transform:none;letter-spacing:0">${(F.shots || []).some(isVid) ? 'optional, your clip shows it' : 'what you saw on the DOM or footprint'}</span></label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Aggression, exhaustion, trapped traders, absorption, refreshes">${esc(p.evidence || '')}</textarea></div>
       </div>
-      <div class="fgrid">
+      <div class="fgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         ${pbYN('g1', 'Gate 1 pass · market state', 'Market state confirmed by your defined criteria')}
         ${pbYN('g2', 'Gate 2 pass · location', 'Price at a prequalified reference aligned with the state and thesis')}
         ${pbYN('g3', 'Gate 3 pass · order flow', 'The DOM or footprint supported the thesis: aggression, exhaustion, trapped traders or absorption')}
-        ${pbYN('pre', 'Evidence captured before entry?', 'Thesis, location, invalidation and target were written before you clicked')}
       </div>
-      <p class="hint">Answer from what you had <b>before</b> entry. If you don't know, leave it Unknown. Stop and target come from the Trade section above.</p>
+      ${clarFormSection()}
+      <p class="hint">Rate your clarity as it felt when you clicked, not by how the trade turned out. Stop and target come from the Trade section above.</p>
     </div>`;
 }
 function pbUpdateStatus() {

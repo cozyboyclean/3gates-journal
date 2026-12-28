@@ -1,3 +1,5 @@
-- Trade form: the Level / zone box is gone, since Location already covers it. Levels you typed before still show in the trade's details.
-- Gate 3 is now called Order flow instead of Aggression, so exhaustion, trapped traders and absorption fit too.
-- Your existing answers and scores don't change.
+- New clarity rating, 1 to 5 (5 is a clear read, 1 is no idea). Rate it before the session on Today and it shows on every trade you log for that day, imported ones too.
+- Each trade also has its own clarity rating for how clear your read was during the session.
+- Edge has a table for both, so you can compare clear reads with uncertain ones. Your Claude reviews look at them too.
+- "Evidence captured before entry" is gone, and the thesis no longer has to be written before you enter.
+- Trigger evidence always shows now, even with a clip attached. It's optional.

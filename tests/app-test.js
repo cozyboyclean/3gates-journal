@@ -39,6 +39,7 @@ let fail = 0; const chk = (n, ok, i) => { if (!ok) fail++; console.log(`${ok ? '
   await pg.evaluate(() => openTradeForm(null)); const secs = await pg.$$eval('.modal .sec-t', L => L.map(x => x.textContent));
   chk('trade form sections', JSON.stringify(secs) === JSON.stringify(['Trade', 'Entries', 'Exits', 'Screenshots, clips & what they show', 'Playbook: pre-trade qualification', 'Psychology']), secs);
   chk('three psychology questions', new Set(await pg.$$eval('[data-tpsy]', L => L.map(x => x.dataset.tpsy))).size === 3);
+  chk('no level box, Gate 3 is order flow', !(await pg.$('[data-pb="level"]')) && /Gate 3 pass · order flow/i.test(await pg.textContent('.modal')) && !/aggression<|· aggression/i.test(await pg.innerHTML('.modal')));
   chk('evidence box shown without a clip', await pg.isVisible('[data-pb="evidence"]')); await shot('trade-form');
   await pg.evaluate(() => { F.shots.push({ file: 'x.mp4', kind: 'video' }); drawForm(); }); chk('evidence box gone with a clip', !(await pg.$('[data-pb="evidence"]'))); await pg.evaluate(() => { F._added = []; F.shots = []; discardForm(); });
   // edge

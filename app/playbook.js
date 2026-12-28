@@ -3,6 +3,7 @@
                   htf/trigs hold library item ids, locs hold location names (older trades may have a single
                   `trig` / `loc` instead of `trigs` / `locs`);
                   g1/g2/g3/pre are 'yes' | 'no' | 'unknown'.
+                  `level` is no longer asked for (1.18.1); text saved earlier shows in the trade details.
    Settings:      S.settings.playbook = { htf: [item], trig: [item], loc: [name], pairs: ['htfId|trigId'], deleted: { id: {code, name} } }
                   Deleting a (deprecated) item keeps a snapshot in `deleted` so trades tagged with it stay readable.
                   item = { id, code, name, status: 'approved' | 'candidate' | 'deprecated', def }
@@ -82,7 +83,7 @@ function pbClassify(t) {
   const gate = (k, msg, label) => { if (p[k] === 'no') reasons.push(msg); else if (p[k] !== 'yes') unknown.push(label); };
   gate('g1', 'Gate 1 failed: market state', 'Gate 1');
   gate('g2', 'Gate 2 failed: location', 'Gate 2');
-  gate('g3', 'Gate 3 failed: no confirming aggression', 'Gate 3');
+  gate('g3', 'Gate 3 failed: order flow did not support the thesis', 'Gate 3');
   gate('pre', 'Plan not written before entry', 'Pre-entry evidence');
   if (!isNum(t.stop)) reasons.push('No invalidation (stop)');
   if (!isNum(t.target) && !(p.objective || '').trim()) reasons.push('No objective / target');
@@ -132,17 +133,16 @@ function pbFormSection() {
       <div class="fgrid">
         <div class="f"><label>Market state (Gate 1)</label><select class="sel" data-pb="state"><option value="">—</option>${Object.entries(PB_STATES).map(([k, l]) => `<option value="${k}" ${p.state === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="f"><label>HTF auction setup · why</label><select class="sel" data-pb="htf">${pbOptions('htf', p.htf)}</select></div>
-        <div class="f"><label>Level / zone</label><input class="inp" data-pb="level" value="${esc(p.level || '')}" placeholder="e.g. 5812.25–5814"></div>
-        <div class="f"><label>Objective / target reference</label><input class="inp" data-pb="objective" value="${esc(p.objective || '')}" placeholder="e.g. prior-day POC 5838"></div>
+        <div class="f span2"><label>Objective / target reference</label><input class="inp" data-pb="objective" value="${esc(p.objective || '')}" placeholder="e.g. prior-day POC 5838"></div>
         <div class="f span4"><label>Locations · where (Gate 2) <span class="faint" style="text-transform:none;letter-spacing:0">pick every reference the trade was framed on</span></label>${pbLocChips(pbLocs(p))}</div>
-        <div class="f span4"><label>Execution triggers · when (Gate 3) <span class="faint" style="text-transform:none;letter-spacing:0">pick every one that printed</span></label>${pbTrigChips(pbTrigIds(p))}</div>
+        <div class="f span4"><label>Order flow · when (Gate 3) <span class="faint" style="text-transform:none;letter-spacing:0">what the DOM or footprint gave you to act on</span></label>${pbTrigChips(pbTrigIds(p))}</div>
         <div class="f span2"><label>Auction thesis (written before entry)</label><textarea class="inp" data-pb="thesis" rows="2" placeholder="Why the opportunity exists, before the trigger">${esc(p.thesis || '')}</textarea></div>
-        ${(F.shots || []).some(isVid) && !(p.evidence || '').trim() ? '<div class="f span2"><label>Trigger evidence</label><p class="hint" style="margin:0">Your clip is the evidence. Nothing to type.</p></div>' : `<div class="f span2"><label>Trigger evidence (what actually printed)</label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Timing, big trades, delta, DOM, footprint">${esc(p.evidence || '')}</textarea></div>`}
+        ${(F.shots || []).some(isVid) && !(p.evidence || '').trim() ? '<div class="f span2"><label>Order-flow evidence</label><p class="hint" style="margin:0">Your clip is the evidence. Nothing to type.</p></div>' : `<div class="f span2"><label>Order-flow evidence (what you saw)</label><textarea class="inp" data-pb="evidence" rows="2" placeholder="Aggression, exhaustion, trapped traders, absorption, refreshes">${esc(p.evidence || '')}</textarea></div>`}
       </div>
       <div class="fgrid">
         ${pbYN('g1', 'Gate 1 pass · market state', 'Market state confirmed by your defined criteria')}
         ${pbYN('g2', 'Gate 2 pass · location', 'Price at a prequalified reference aligned with the state and thesis')}
-        ${pbYN('g3', 'Gate 3 pass · aggression', 'The approved trigger actually printed')}
+        ${pbYN('g3', 'Gate 3 pass · order flow', 'The DOM or footprint supported the thesis: aggression, exhaustion, trapped traders or absorption')}
         ${pbYN('pre', 'Evidence captured before entry?', 'Thesis, location, invalidation and target were written before you clicked')}
       </div>
       <p class="hint">Answer from what you had <b>before</b> entry. If you don't know, leave it Unknown. Stop and target come from the Trade section above.</p>

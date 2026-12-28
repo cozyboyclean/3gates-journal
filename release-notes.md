@@ -1,8 +1,3 @@
-- New Edge page: see how every tag has done, and stack tags to see how that kind of trade does. Click a tag to add it, click again to drop it.
-- New Reviews page: a weekly and monthly review written by Claude from your trades, notes and screenshots, with one thing to work on next. The next review checks whether you did it. Your share card is here too.
-- To turn on one-click reviews, add a Claude API key in Settings. Without one, copy the review into Claude and paste the answer back.
-- The sidebar went from 18 pages to 9. Today now holds your plan, levels, live tags, trades and end-of-day review on one page. The calendar is a tab in Trades.
-- Shorter trade form: screenshots and what they show come first, three psychology questions instead of eight, and no typed evidence when you attach a clip.
-- Statistics, Edge Finder, Simulator and Executed vs backtest come back at 90% execution over 30 decided trades.
-- Nothing was deleted. Older answers stay on your trades and days. "More tags" can be switched back on in Settings.
-- Fixed: typing in your plan while tapping a tag could lose one of the two.
+- Trade form: the Level / zone box is gone, since Location already covers it. Levels you typed before still show in the trade's details.
+- Gate 3 is now called Order flow instead of Aggression, so exhaustion, trapped traders and absorption fit too.
+- Your existing answers and scores don't change.
